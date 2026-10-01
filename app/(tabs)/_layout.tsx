@@ -1,35 +1,29 @@
-import { Tabs } from 'expo-router';
 import React from 'react';
+import { Tabs } from 'expo-router';
+import { Home, LayoutGrid, Zap, Package, CircleUserRound } from 'lucide-react-native';
+import C from '@/constants/colors';
 
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
+export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
-        tabBarButton: HapticTab,
-      }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
-        }}
-      />
+        tabBarActiveTintColor: C.primary,
+        tabBarInactiveTintColor: '#A9ADA6',
+        tabBarStyle: {
+          backgroundColor: '#fff',
+          borderTopColor: C.line,
+          borderTopWidth: 1,
+          elevation: 0,
+        },
+        tabBarLabelStyle: { fontSize: 10.5, fontWeight: '700', letterSpacing: 0.1 },
+      }}
+    >
+      <Tabs.Screen name="home" options={{ title: 'Home', tabBarIcon: ({ color, size }) => <Home size={size - 2} color={color} strokeWidth={2.1} /> }} />
+      <Tabs.Screen name="categories" options={{ title: 'Categories', tabBarIcon: ({ color, size }) => <LayoutGrid size={size - 2} color={color} strokeWidth={2.1} /> }} />
+      <Tabs.Screen name="quick" options={{ title: 'Express', tabBarIcon: ({ color, size }) => <Zap size={size - 2} color={color} strokeWidth={2.1} /> }} />
+      <Tabs.Screen name="orders" options={{ title: 'My Orders', tabBarIcon: ({ color, size }) => <Package size={size - 2} color={color} strokeWidth={2.1} /> }} />
+      <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: ({ color, size }) => <CircleUserRound size={size - 2} color={color} strokeWidth={2.1} /> }} />
     </Tabs>
   );
 }
