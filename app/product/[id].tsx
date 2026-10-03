@@ -1,38 +1,44 @@
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Share } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams, Stack } from 'expo-router';
-import {
-  ArrowLeft, Heart, Zap, Truck, BadgePercent, Ticket, ShieldCheck,
-  RotateCcw, ChevronRight, Share2,
-} from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
+import IconTile from '@/components/IconTile';
+import InventoryProductDetails from '@/components/InventoryProductDetails';
+import ProductCard from '@/components/ProductCard';
+import { RatingChip, Stepper } from '@/components/ui';
 import C from '@/constants/colors';
 import { byId, COUPONS, PRODUCTS_BY_CAT } from '@/data/catalog';
 import { useStore } from '@/store/StoreContext';
-import IconTile from '@/components/IconTile';
-import ProductCard from '@/components/ProductCard';
-import { RatingChip, EmptyState, Stepper } from '@/components/ui';
+import type { Product } from '@/types';
+import * as Haptics from 'expo-haptics';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import {
+    ArrowLeft,
+    BadgePercent,
+    ChevronRight,
+    Heart,
+    RotateCcw,
+    Share2,
+    ShieldCheck,
+    Ticket,
+    Truck,
+    Zap,
+} from 'lucide-react-native';
+import React, { useEffect } from 'react';
+import { ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function ProductDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const insets = useSafeAreaInsets();
   const product = byId(id ?? '');
+  if (!product) return <InventoryProductDetails itemId={id ?? ''} />;
+  return <LocalProductDetails product={product} />;
+}
+
+function LocalProductDetails({ product }: { product: Product }) {
+  const insets = useSafeAreaInsets();
   const { cart, addToCart, setQty, wishlist, toggleWishlist, viewProduct } = useStore();
 
   useEffect(() => {
     if (product) viewProduct(product.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product?.id]);
-
-  if (!product) {
-    return (
-      <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: 100 }}>
-        <Stack.Screen options={{ headerShown: false }} />
-        <EmptyState title="Product not found" sub="It may have been removed from the catalogue." actionLabel="Go Back" onAction={() => router.back()} />
-      </View>
-    );
-  }
 
   const discount = Math.round(((product.mrp - product.price) / product.mrp) * 100);
   const inCart = cart.find(i => i.productId === product.id);

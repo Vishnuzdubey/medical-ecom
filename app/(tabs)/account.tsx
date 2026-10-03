@@ -1,14 +1,22 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import C from '@/constants/colors';
+import { useStore } from '@/store/StoreContext';
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
-  MapPin, Heart, BadgePercent, Ticket, Gift, Bell, Package,
-  HelpCircle, LogOut, ChevronRight, ShieldCheck,
+  BadgePercent,
+  Bell,
+  ChevronRight,
+  Gift,
+  Heart,
+  HelpCircle, LogOut,
+  MapPin,
+  Package,
+  ShieldCheck,
+  Ticket,
 } from 'lucide-react-native';
-import C from '@/constants/colors';
-import { useStore } from '@/store/StoreContext';
+import React from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function AccountScreen() {
   const { user, orders, wishlist, notifications, logout } = useStore();
@@ -35,7 +43,7 @@ export default function AccountScreen() {
         <View style={styles.avatar}><Text style={styles.avatarText}>{(user?.name ?? 'G')[0]}</Text></View>
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{user?.name ?? 'Guest'}</Text>
-          <Text style={styles.phone}>{user ? `+91 ${user.phone}` : 'Login to view account'}</Text>
+          <Text style={styles.phone}>{user?.email ?? 'Login to view account'}</Text>
         </View>
         <View style={styles.verified}>
           <ShieldCheck size={12} color="#fff" strokeWidth={2.4} />

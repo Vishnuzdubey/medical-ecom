@@ -1,16 +1,23 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import C from '@/constants/colors';
+import { byId } from '@/data/catalog';
+import { checkoutServerCart, getServerCart } from '@/services/commerce';
+import { useStore } from '@/store/StoreContext';
+import type { PaymentMethod } from '@/types';
+import { useQuery } from '@tanstack/react-query';
+import Constants from 'expo-constants';
+import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
 import {
-  ArrowLeft, MapPin, Plus, Smartphone, CreditCard, Banknote,
-  Check, Timer, Zap,
+    ArrowLeft,
+    Banknote,
+    Check,
+    CreditCard,
+    MapPin, Plus, Smartphone,
+    Timer, Zap,
 } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
-import C from '@/constants/colors';
-import { useStore } from '@/store/StoreContext';
-import { byId } from '@/data/catalog';
-import type { PaymentMethod } from '@/types';
+import React, { useState } from 'react';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const PAY_METHODS: { id: PaymentMethod; icon: typeof Smartphone; label: string; sub: string }[] = [
   { id: 'upi', icon: Smartphone, label: 'UPI', sub: 'GPay, PhonePe, Paytm & more' },
@@ -19,18 +26,66 @@ const PAY_METHODS: { id: PaymentMethod; icon: typeof Smartphone; label: string; 
 ];
 
 export default function CheckoutScreen() {
-  const { addresses, selectedAddressId, selectAddress, totals, couponCode, placeOrder, cart } = useStore();
+  const { addresses, selectedAddressId, totals, couponCode, placeOrder, cart, token, user } = useStore();
   const insets = useSafeAreaInsets();
-  const [method, setMethod] = React.useState<PaymentMethod>('upi');
+  const [method, setMethod] = useState<PaymentMethod>('upi');
+  const [submitting, setSubmitting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
+  const serverCartQuery = useQuery({
+    queryKey: ['inventory', 'cart', user?.id],
+    queryFn: () => getServerCart(token!),
+    enabled: !!token,
+  });
+  const serverCart = serverCartQuery.data;
+  const useServerCart = (serverCart?.items.length ?? 0) > 0;
+  const itemTotal = useServerCart ? serverCart!.subtotal : totals.mrpTotal;
+  const discount = useServerCart ? serverCart!.discount : totals.mrpTotal - totals.subtotal + totals.couponDiscount;
+  const deliveryFee = useServerCart ? serverCart!.shippingCharge : totals.deliveryFee;
+  const platformFee = useServerCart ? serverCart!.platformFee : 0;
+  const amountToPay = useServerCart ? serverCart!.total : totals.total;
 
   const address = addresses.find(a => a.id === (selectedAddressId ?? addresses[0]?.id));
-  const isExpress = cart.length > 0 && cart.every(i => byId(i.productId)?.quick ?? false);
+  const isExpress = !useServerCart && cart.length > 0 && cart.every(i => byId(i.productId)?.quick ?? false);
 
-  const onPlaceOrder = () => {
+  const onPlaceOrder = async () => {
     if (!address) { router.push('/addresses' as never); return; }
+    if (token && serverCartQuery.isError) { setCheckoutError(serverCartQuery.error.message); return; }
+    if (serverCartQuery.isLoading) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    const id = placeOrder(method);
-    if (id) router.replace(`/payment?id=${id}&method=${method}` as never);
+    setSubmitting(true);
+    setCheckoutError('');
+    try {
+      if (useServerCart && token) {
+        if (method !== 'cod' && (Platform.OS === 'web' || Constants.executionEnvironment === 'storeClient')) {
+          setCheckoutError('Online payment requires the installed GharKart development app. Open this flow in that app, or choose Cash on Delivery.');
+          return;
+        }
+        const checkout = await checkoutServerCart(token, address.id, method === 'cod' ? 'COD' : 'ONLINE');
+        router.push({
+          pathname: '/payment',
+          params: {
+            serverCheckout: 'true',
+            method,
+            paymentType: checkout.type,
+            orderId: checkout.razorpayOrder?.id ?? checkout.orderId ?? checkout.order?.id ?? '',
+            razorpayKeyId: checkout.razorpayKeyId ?? '',
+            amount: String(checkout.razorpayOrder?.amount ?? 0),
+            email: user?.email ?? '',
+            name: user?.name ?? '',
+            phone: user?.phone ?? '',
+          },
+        } as never);
+        return;
+      }
+
+      const id = placeOrder(method);
+      if (id) router.replace(`/payment?id=${id}&method=${method}` as never);
+      else setCheckoutError('Your local cart is empty. Add an item before checking out.');
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : 'Unable to start checkout. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -44,6 +99,8 @@ export default function CheckoutScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+        {serverCartQuery.isLoading ? <View style={styles.cartLoading}><ActivityIndicator color={C.primary} /><Text style={styles.cartLoadingText}>Checking your cart</Text></View> : null}
+        {serverCartQuery.isError ? <Text style={styles.checkoutError}>{serverCartQuery.error.message}</Text> : null}
         {/* Address */}
         <Text style={styles.section}>DELIVERY ADDRESS</Text>
         {address ? (
@@ -71,9 +128,9 @@ export default function CheckoutScreen() {
           <View style={styles.etaIcon}>{isExpress ? <Zap size={17} color={C.gold} fill={C.gold} strokeWidth={0} /> : <Timer size={17} color={C.primary} strokeWidth={2.2} />}</View>
           <View style={{ flex: 1 }}>
             <Text style={styles.etaTitle}>{isExpress ? 'Express delivery · ~10 minutes' : 'Standard delivery · 60–90 minutes'}</Text>
-            <Text style={styles.etaSub}>Arriving by {new Date(Date.now() + (isExpress ? 12 : 90) * 60000).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</Text>
+            <Text style={styles.etaSub}>{useServerCart ? 'Delivery timing confirmed after order placement' : `Arriving by ${new Date(Date.now() + (isExpress ? 12 : 90) * 60000).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`}</Text>
           </View>
-          <Text style={[styles.etaFee, { color: totals.deliveryFee === 0 ? C.primary : C.ink }]}>{totals.deliveryFee === 0 ? 'FREE' : `₹${totals.deliveryFee}`}</Text>
+          <Text style={[styles.etaFee, { color: deliveryFee === 0 ? C.primary : C.ink }]}>{deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`}</Text>
         </View>
 
         {/* Payment method */}
@@ -95,26 +152,28 @@ export default function CheckoutScreen() {
 
         {/* Summary */}
         <View style={styles.bill}>
-          <View style={styles.billRow}><Text style={styles.billLabel}>Items total</Text><Text style={styles.billValue}>₹{totals.mrpTotal.toLocaleString('en-IN')}</Text></View>
-          <View style={styles.billRow}><Text style={styles.billLabel}>Product discount</Text><Text style={[styles.billValue, { color: C.primary }]}>− ₹{(totals.mrpTotal - totals.subtotal).toLocaleString('en-IN')}</Text></View>
-          {totals.couponDiscount > 0 && <View style={styles.billRow}><Text style={styles.billLabel}>Coupon ({couponCode})</Text><Text style={[styles.billValue, { color: C.primary }]}>− ₹{totals.couponDiscount.toLocaleString('en-IN')}</Text></View>}
-          <View style={styles.billRow}><Text style={styles.billLabel}>Delivery fee</Text><Text style={[styles.billValue, { color: totals.deliveryFee === 0 ? C.primary : C.ink }]}>{totals.deliveryFee === 0 ? 'FREE' : `₹${totals.deliveryFee}`}</Text></View>
+          <View style={styles.billRow}><Text style={styles.billLabel}>{useServerCart ? 'Subtotal' : 'Items total'}</Text><Text style={styles.billValue}>₹{itemTotal.toLocaleString('en-IN')}</Text></View>
+          <View style={styles.billRow}><Text style={styles.billLabel}>{useServerCart ? 'Discount' : 'Product discount'}</Text><Text style={[styles.billValue, { color: C.primary }]}>− ₹{discount.toLocaleString('en-IN')}</Text></View>
+          {!useServerCart && totals.couponDiscount > 0 && <View style={styles.billRow}><Text style={styles.billLabel}>Coupon ({couponCode})</Text><Text style={[styles.billValue, { color: C.primary }]}>− ₹{totals.couponDiscount.toLocaleString('en-IN')}</Text></View>}
+          {platformFee > 0 ? <View style={styles.billRow}><Text style={styles.billLabel}>Platform fee</Text><Text style={styles.billValue}>₹{platformFee.toLocaleString('en-IN')}</Text></View> : null}
+          <View style={styles.billRow}><Text style={styles.billLabel}>Delivery fee</Text><Text style={[styles.billValue, { color: deliveryFee === 0 ? C.primary : C.ink }]}>{deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`}</Text></View>
           <View style={styles.divider} />
           <View style={styles.totalRow}>
             <Text style={styles.total}>Total</Text>
-            <Text style={styles.totalVal}>₹{totals.total.toLocaleString('en-IN')}</Text>
+            <Text style={styles.totalVal}>₹{amountToPay.toLocaleString('en-IN')}</Text>
           </View>
         </View>
+        {checkoutError ? <Text style={styles.checkoutError}>{checkoutError}</Text> : null}
       </ScrollView>
 
       {/* Sticky pay CTA */}
       <View style={[styles.sticky, { paddingBottom: insets.bottom + 10 }]}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.stickyTotal}>₹{totals.total.toLocaleString('en-IN')}</Text>
+          <Text style={styles.stickyTotal}>₹{amountToPay.toLocaleString('en-IN')}</Text>
           <Text style={styles.stickySub}>{method === 'cod' ? 'Pay on delivery' : 'Secure payment'}</Text>
         </View>
-        <TouchableOpacity style={styles.payBtn} activeOpacity={0.85} onPress={onPlaceOrder}>
-          <Text style={styles.payBtnText}>{method === 'cod' ? 'Place Order' : 'Pay Now'}</Text>
+        <TouchableOpacity style={[styles.payBtn, (submitting || serverCartQuery.isLoading || !!serverCartQuery.error) && styles.payBtnDisabled]} activeOpacity={0.85} disabled={submitting || serverCartQuery.isLoading || !!serverCartQuery.error} onPress={() => { void onPlaceOrder(); }}>
+          {submitting ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.payBtnText}>{method === 'cod' ? 'Place Order' : 'Pay Now'}</Text>}
         </TouchableOpacity>
       </View>
     </View>
@@ -180,4 +239,8 @@ const styles = StyleSheet.create({
     shadowColor: C.primary, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.28, shadowRadius: 12, elevation: 6,
   },
   payBtnText: { color: '#fff', fontSize: 14.5, fontWeight: '800' },
+  cartLoading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12 },
+  cartLoadingText: { fontSize: 12, color: C.sub, fontWeight: '600' },
+  checkoutError: { color: C.danger, backgroundColor: C.dangerSoft, padding: 11, borderRadius: 8, fontSize: 12, fontWeight: '600', lineHeight: 17, marginTop: 10 },
+  payBtnDisabled: { opacity: 0.65 },
 });

@@ -1,9 +1,24 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
 import { byId, COUPONS } from '@/data/catalog';
+import type { AuthCustomer, AuthUser, Gender } from '@/services/auth';
+import { signIn as apiSignIn, signUp as apiSignUp, clearStoredSession, readStoredSession, saveSession } from '@/services/auth';
+import type { AddressInput, ServerAddress } from '@/services/commerce';
+import { addServerAddress, getAddresses } from '@/services/commerce';
 import type { Address, AppNotification, CartItem, Order, OrderStatus, PaymentMethod } from '@/types';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
-type User = { name: string; phone: string };
-type NewAddress = Omit<Address, 'id'>;
+type NewAddress = AddressInput;
+
+function toAppAddress(address: ServerAddress, user: AuthUser | null): Address {
+  return {
+    id: address.id,
+    label: 'Home',
+    name: user?.name ?? 'Delivery address',
+    phone: user?.phone ?? '',
+    line: `Flat ${address.flatnumber}`,
+    area: [address.city, address.state].filter(Boolean).join(', '),
+    pincode: address.pincode,
+  };
+}
 
 export const ORDER_STEPS: { key: OrderStatus; label: string; sub: string }[] = [
   { key: 'placed', label: 'Order placed', sub: 'We have received your order' },
@@ -23,19 +38,24 @@ export const orderStatus = (order: Order): OrderStatus => {
 type StoreValue = {
   hydrated: boolean;
   onboarded: boolean;
-  user: User | null;
+  user: AuthUser | null;
+  customer: AuthCustomer | null;
+  token: string | null;
   location: string;
   cart: CartItem[];
   totals: { itemCount: number; subtotal: number; mrpTotal: number; couponDiscount: number; deliveryFee: number; total: number; savings: number };
   couponCode: string;
   addresses: Address[];
+  addressesLoading: boolean;
+  addressesError: string | null;
   selectedAddressId: string | null;
   wishlist: string[];
   recentlyViewed: string[];
   orders: Order[];
   notifications: AppNotification[];
   completeOnboarding: () => void;
-  login: (name: string, phone: string) => void;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (details: { email: string; password: string; name: string; gender: Gender; phone: string; dateOfBirth?: string }) => Promise<void>;
   logout: () => void;
   addToCart: (productId: string) => void;
   setQty: (productId: string, qty: number) => void;
@@ -43,8 +63,8 @@ type StoreValue = {
   viewProduct: (productId: string) => void;
   applyCoupon: (code: string | null) => boolean;
   selectAddress: (id: string) => void;
-  addAddress: (address: NewAddress) => void;
-  deleteAddress: (id: string) => void;
+  addAddress: (address: NewAddress) => Promise<void>;
+  refreshAddresses: () => Promise<void>;
   placeOrder: (payment: PaymentMethod) => string | null;
   markAllRead: () => void;
 };
@@ -53,15 +73,58 @@ const StoreContext = createContext<StoreValue | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [onboarded, setOnboarded] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [customer, setCustomer] = useState<AuthCustomer | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [couponCode, setCouponCode] = useState('');
   const [addresses, setAddresses] = useState<Address[]>([]);
+  const [addressesLoading, setAddressesLoading] = useState(false);
+  const [addressesError, setAddressesError] = useState<string | null>(null);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    readStoredSession()
+      .then(session => {
+        if (!active || !session) return;
+        setToken(session.token);
+        setUser(session.user);
+        setCustomer(session.customer ?? null);
+      })
+      .catch(() => {})
+      .finally(() => { if (active) setHydrated(true); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!token) {
+      setAddresses([]);
+      setSelectedAddressId(null);
+      setAddressesError(null);
+      setAddressesLoading(false);
+      return;
+    }
+    let active = true;
+    setAddressesLoading(true);
+    setAddressesError(null);
+    getAddresses(token)
+      .then(serverAddresses => {
+        if (!active) return;
+        const next = serverAddresses.map(address => toAppAddress(address, user));
+        setAddresses(next);
+        setSelectedAddressId(current => next.some(address => address.id === current) ? current : next[0]?.id ?? null);
+      })
+      .catch(error => { if (active) setAddressesError(error instanceof Error ? error.message : 'Unable to load addresses.'); })
+      .finally(() => { if (active) setAddressesLoading(false); });
+    return () => { active = false; };
+  }, [hydrated, token, user]);
 
   const totals = useMemo(() => {
     let itemCount = 0;
@@ -103,24 +166,67 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return order.id;
   };
 
+  const establishSession = async (session: Awaited<ReturnType<typeof apiSignIn>>) => {
+    await saveSession(session);
+    setToken(session.token);
+    setUser(session.user);
+    setCustomer(session.customer ?? null);
+  };
+
+  const signIn = async (email: string, password: string) => {
+    await establishSession(await apiSignIn(email, password));
+  };
+
+  const signUp = async (details: { email: string; password: string; name: string; gender: Gender; phone: string; dateOfBirth?: string }) => {
+    await establishSession(await apiSignUp(details));
+  };
+
+  const logout = () => {
+    setToken(null);
+    setUser(null);
+    setCustomer(null);
+    setAddresses([]);
+    setSelectedAddressId(null);
+    clearStoredSession().catch(() => {});
+  };
+
+  const refreshAddresses = async () => {
+    if (!token) return;
+    setAddressesLoading(true);
+    setAddressesError(null);
+    try {
+      const serverAddresses = await getAddresses(token);
+      const next = serverAddresses.map(address => toAppAddress(address, user));
+      setAddresses(next);
+      setSelectedAddressId(current => next.some(address => address.id === current) ? current : next[0]?.id ?? null);
+    } catch (error) {
+      setAddressesError(error instanceof Error ? error.message : 'Unable to load addresses.');
+      throw error;
+    } finally {
+      setAddressesLoading(false);
+    }
+  };
+
+  const addAddress = async (address: NewAddress) => {
+    if (!token) throw new Error('Sign in to save a delivery address.');
+    const saved = await addServerAddress(token, address);
+    const next = toAppAddress(saved, user);
+    setAddresses(current => current.some(item => item.id === next.id) ? current : [...current, next]);
+    setSelectedAddressId(next.id);
+  };
+
   const value: StoreValue = {
-    hydrated: true, onboarded, user,
+    hydrated, onboarded, user, customer, token,
     location: addresses.find(a => a.id === selectedAddressId)?.area ?? 'Select location',
-    cart, totals, couponCode, addresses, selectedAddressId, wishlist, recentlyViewed, orders, notifications,
+    cart, totals, couponCode, addresses, addressesLoading, addressesError, selectedAddressId, wishlist, recentlyViewed, orders, notifications,
     completeOnboarding: () => setOnboarded(true),
-    login: (name, phone) => setUser({ name, phone }),
-    logout: () => setUser(null),
+    signIn, signUp, logout,
     addToCart, setQty,
     toggleWishlist: productId => setWishlist(items => items.includes(productId) ? items.filter(id => id !== productId) : [...items, productId]),
     viewProduct: productId => setRecentlyViewed(items => [productId, ...items.filter(id => id !== productId)].slice(0, 10)),
     applyCoupon: code => { if (!code) { setCouponCode(''); return true; } const valid = COUPONS.some(c => c.code === code.toUpperCase()); if (valid) setCouponCode(code.toUpperCase()); return valid; },
     selectAddress: id => setSelectedAddressId(id),
-    addAddress: address => setAddresses(current => {
-      const next = { ...address, id: `addr-${Date.now()}` };
-      if (!selectedAddressId) setSelectedAddressId(next.id);
-      return [...current, next];
-    }),
-    deleteAddress: id => { setAddresses(current => current.filter(address => address.id !== id)); if (selectedAddressId === id) setSelectedAddressId(null); },
+    addAddress, refreshAddresses,
     placeOrder,
     markAllRead: () => setNotifications(items => items.map(item => ({ ...item, read: true }))),
   };
