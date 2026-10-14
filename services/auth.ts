@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-export const API_BASE_URL = 'https://api.shilomist.com/api/v1';
+export const API_BASE_URL = 'https://shilomist-delta.vercel.app/api/v1';
 
 export type Gender = 'MALE' | 'FEMALE';
 
@@ -50,7 +50,34 @@ export interface SignupDetails {
   dateOfBirth?: string;
 }
 
-const SESSION_KEY = 'gharkart.auth.session';
+const SESSION_KEY = 'manavsawa.auth.session';
+const ONBOARDED_KEY = 'manavsawa.onboarded';
+
+async function readValue(key: string): Promise<string | null> {
+  try {
+    return Platform.OS === 'web'
+      ? globalThis.localStorage?.getItem(key) ?? null
+      : await SecureStore.getItemAsync(key);
+  } catch {
+    return null;
+  }
+}
+
+async function writeValue(key: string, value: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    globalThis.localStorage?.setItem(key, value);
+    return;
+  }
+  await SecureStore.setItemAsync(key, value);
+}
+
+async function removeValue(key: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    globalThis.localStorage?.removeItem(key);
+    return;
+  }
+  await SecureStore.deleteItemAsync(key);
+}
 
 async function requestAuth(path: string, body: object): Promise<AuthSession> {
   const response = await fetch(`${API_BASE_URL}/user/auth/${path}`, {
@@ -84,32 +111,40 @@ export function signUp(details: SignupDetails) {
 }
 
 export async function readStoredSession(): Promise<AuthSession | null> {
-  const stored = Platform.OS === 'web'
-    ? globalThis.localStorage?.getItem(SESSION_KEY) ?? null
-    : await SecureStore.getItemAsync(SESSION_KEY);
+  const stored = await readValue(SESSION_KEY);
   if (!stored) return null;
 
   try {
-    const session = JSON.parse(stored) as AuthSession;
-    return session.token && session.user?.id ? session : null;
+    const parsed = JSON.parse(stored) as Partial<AuthSession> | null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (typeof parsed.token !== 'string' || !parsed.token) return null;
+    if (!parsed.user || typeof parsed.user !== 'object' || !parsed.user.id) return null;
+    return {
+      token: parsed.token,
+      user: parsed.user,
+      customer: parsed.customer ?? undefined,
+    };
   } catch {
     return null;
   }
 }
 
 export async function saveSession(session: AuthSession): Promise<void> {
-  const value = JSON.stringify({ token: session.token, user: session.user });
-  if (Platform.OS === 'web') {
-    globalThis.localStorage?.setItem(SESSION_KEY, value);
-    return;
-  }
-  await SecureStore.setItemAsync(SESSION_KEY, value);
+  await writeValue(SESSION_KEY, JSON.stringify({
+    token: session.token,
+    user: session.user,
+    customer: session.customer ?? null,
+  }));
 }
 
 export async function clearStoredSession(): Promise<void> {
-  if (Platform.OS === 'web') {
-    globalThis.localStorage?.removeItem(SESSION_KEY);
-    return;
-  }
-  await SecureStore.deleteItemAsync(SESSION_KEY);
+  await removeValue(SESSION_KEY);
+}
+
+export async function readOnboarded(): Promise<boolean> {
+  return (await readValue(ONBOARDED_KEY)) === 'true';
+}
+
+export async function saveOnboarded(value: boolean): Promise<void> {
+  await writeValue(ONBOARDED_KEY, value ? 'true' : 'false');
 }

@@ -3,65 +3,94 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Image } from 'expo-image';
 import {
   MapPin, ChevronDown, Search, ShoppingCart, Heart, ShieldCheck, Zap,
-  BadgePercent, RotateCcw, ArrowRight, Clock,
+  BadgePercent, RotateCcw, ArrowRight, Clock, Package, Store,
 } from 'lucide-react-native';
 import C from '@/constants/colors';
 import { useStore } from '@/store/StoreContext';
-import { BANNERS, CATEGORIES, BESTSELLERS, DEALS, RECOMMENDED, BRANDS, byId } from '@/data/catalog';
-import ProductCard from '@/components/ProductCard';
-import { SectionHeader, Skeleton } from '@/components/ui';
-import type { Product } from '@/types';
+import { useLiveCatalog } from '@/hooks/useLiveCatalog';
+import type { LiveCategory, LiveProduct } from '@/services/catalog-view';
+import { uniqueShops } from '@/services/catalog-view';
+import { getOrders } from '@/services/commerce';
+import { useQuery } from '@tanstack/react-query';
+import LiveProductCard from '@/components/LiveProductCard';
+import { LogoMark } from '@/components/Logo';
+import { EmptyState, SectionHeader, Skeleton } from '@/components/ui';
 
 const { width } = Dimensions.get('window');
 const BANNER_W = width - 32;
 
 const TRUST = [
-  { icon: ShieldCheck, title: '100% Genuine', sub: 'Sourced from verified brands', tint: C.primary, soft: C.primarySoft },
-  { icon: Zap, title: '10-min Express', sub: 'On 2,000+ daily essentials', tint: C.blue, soft: C.blueSoft },
-  { icon: BadgePercent, title: 'Best Prices', sub: 'Savings guaranteed on every order', tint: C.accent, soft: C.accentSoft },
+  { icon: ShieldCheck, title: '100% Genuine', sub: 'Sourced from verified shops', tint: C.primary, soft: C.primarySoft },
+  { icon: Zap, title: 'Fast Delivery', sub: 'Straight from your neighbourhood store', tint: C.blue, soft: C.blueSoft },
+  { icon: BadgePercent, title: 'Best Prices', sub: 'Savings on every single order', tint: C.accent, soft: C.accentSoft },
   { icon: RotateCcw, title: 'Easy Returns', sub: 'No-questions returns within 24 hrs', tint: '#7C3AED', soft: '#F1EAFD' },
 ];
 
 export default function HomeScreen() {
-  const { location, totals, orders, recentlyViewed, wishlist } = useStore();
+  const { location, totals, token, user, wishlist, recentlyViewed } = useStore();
   const insets = useSafeAreaInsets();
-  const [loading, setLoading] = useState(true);
   const [slide, setSlide] = useState(0);
   const carRef = useRef<ScrollView>(null);
+  const { categories, products, isLoading, isError, errorMessage, refetch } = useLiveCatalog();
 
-  // Simulate catalogue fetch so skeleton loaders are visible
-  useEffect(() => {
-    const t = setTimeout(() => setLoading(false), 950);
-    return () => clearTimeout(t);
-  }, []);
+  const ordersQuery = useQuery({
+    queryKey: ['orders', user?.id],
+    queryFn: () => getOrders(token!),
+    enabled: !!token,
+  });
+
+  const banners = useMemo(() => categories.filter(category => !!category.bannerUrl).slice(0, 5), [categories]);
 
   useEffect(() => {
-    if (loading) return;
+    if (banners.length < 2) return;
     const i = setInterval(() => {
-      setSlide(s => {
-        const next = (s + 1) % BANNERS.length;
+      setSlide(current => {
+        const next = (current + 1) % banners.length;
         carRef.current?.scrollTo({ x: next * BANNER_W, animated: true });
         return next;
       });
     }, 4000);
     return () => clearInterval(i);
-  }, [loading]);
+  }, [banners.length]);
 
-  // Buy Again = unique products from past orders
-  const buyAgain = useMemo<Product[]>(() => {
-    const ids: string[] = [];
-    for (const o of orders) for (const it of o.items) if (!ids.includes(it.productId)) ids.push(it.productId);
-    return ids.map(byId).filter((p): p is Product => Boolean(p)).slice(0, 10);
-  }, [orders]);
+  // Buy Again = products the customer already ordered
+  const buyAgain = useMemo<LiveProduct[]>(() => {
+    const orderedIds = new Set<string>();
+    for (const order of ordersQuery.data ?? []) {
+      for (const entry of order.orderItems) {
+        if (entry.item?.id) orderedIds.add(entry.item.id);
+      }
+    }
+    return products.filter(product => orderedIds.has(product.id)).slice(0, 10);
+  }, [ordersQuery.data, products]);
 
-  const recent = useMemo(
-    () => recentlyViewed.map(byId).filter((p): p is Product => Boolean(p)),
-    [recentlyViewed],
+  // Recommended = best rated / best seller items from the live catalogue
+  const recommended = useMemo(
+    () => [...products].sort((a, b) => (b.rating * 1000 + b.reviews) - (a.rating * 1000 + a.reviews)).slice(0, 10),
+    [products],
   );
 
-  if (loading) return <HomeSkeleton insets={insets} />;
+  const bestSellers = useMemo(
+    () => products.filter(product => product.isBestSeller || product.tags.includes('bestseller')).slice(0, 10),
+    [products],
+  );
+
+  const deals = useMemo(
+    () => products.filter(product => product.discount > 0).sort((a, b) => b.discount - a.discount).slice(0, 10),
+    [products],
+  );
+
+  const recent = useMemo(
+    () => recentlyViewed.map(id => products.find(product => product.id === id)).filter((p): p is LiveProduct => !!p),
+    [recentlyViewed, products],
+  );
+
+  const shops = useMemo(() => uniqueShops(products), [products]);
+
+  if (isLoading) return <HomeSkeleton insets={insets} />;
 
   return (
     <View style={styles.container}>
@@ -70,6 +99,7 @@ export default function HomeScreen() {
 
       {/* Header: location + wishlist + cart */}
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <LogoMark size={42} radius={14} />
         <TouchableOpacity style={styles.locPill} onPress={() => router.push('/addresses' as never)} activeOpacity={0.7}>
           <View style={styles.locIcon}><MapPin size={14} color="#fff" strokeWidth={2.4} /></View>
           <View style={{ flex: 1 }}>
@@ -93,113 +123,143 @@ export default function HomeScreen() {
       {/* Search bar */}
       <TouchableOpacity style={styles.search} onPress={() => router.push('/search' as never)} activeOpacity={0.8}>
         <Search size={18} color={C.sub} strokeWidth={2.2} />
-        <Text style={styles.searchText}>Search for "atta", "milk", "chai"…</Text>
+        <Text style={styles.searchText}>Search products, brands and shops…</Text>
         <View style={searchExpress}>
           <Zap size={9} color="#fff" fill="#fff" strokeWidth={0} />
-          <Text style={styles.expressText}>Express</Text>
+          <Text style={styles.expressText}>Live</Text>
         </View>
       </TouchableOpacity>
 
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 24 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Banner carousel */}
-        <ScrollView
-          ref={carRef}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={e => setSlide(Math.round(e.nativeEvent.contentOffset.x / BANNER_W))}
-          style={{ marginTop: 14 }}
-          contentContainerStyle={{ paddingHorizontal: 16 }}
-          decelerationRate="fast"
-          snapToInterval={BANNER_W}
-        >
-          {BANNERS.map(b => (
-            <View key={b.id} style={[styles.banner, { width: BANNER_W, backgroundColor: b.bg }]}>
-              <View style={{ flex: 1 }}>
-                <View style={[styles.bannerChip, { backgroundColor: b.chipBg }]}>
-                  <Clock size={10} color={b.fg} strokeWidth={2.4} />
-                  <Text style={[styles.bannerChipText, { color: b.fg }]}>Limited time</Text>
-                </View>
-                <Text style={[styles.bannerTitle, { color: b.fg }]}>{b.title}</Text>
-                <Text style={[styles.bannerSub, { color: b.fg }]}>{b.sub}</Text>
-                <TouchableOpacity style={styles.bannerCta} activeOpacity={0.8} onPress={() => router.push('/offers' as never)}>
-                  <Text style={styles.bannerCtaText}>Grab the deal</Text>
-                  <ArrowRight size={12} color={C.ink} strokeWidth={2.6} />
-                </TouchableOpacity>
-              </View>
-              <Text style={{ fontSize: 56 }}>{b.emoji}</Text>
-            </View>
-          ))}
-        </ScrollView>
-        <View style={styles.dots}>
-          {BANNERS.map((b, i) => <View key={b.id} style={[styles.dot, i === slide && styles.dotActive]} />)}
-        </View>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+        {isError ? (
+          <View style={{ paddingTop: 40 }}>
+            <EmptyState
+              icon={<Package size={30} color={C.primary} strokeWidth={1.8} />}
+              title="Catalogue didn’t load"
+              sub={errorMessage}
+              actionLabel="Try Again"
+              onAction={refetch}
+            />
+          </View>
+        ) : null}
 
-        {/* Quick category shortcuts */}
-        <View style={{ paddingHorizontal: 16, marginTop: 10 }}>
-          <SectionHeader title="What do you need?" sub="Shop by category" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingRight: 16 }}>
-            {CATEGORIES.slice(0, 8).map(cat => (
-              <TouchableOpacity key={cat.id} style={styles.catItem} activeOpacity={0.7} onPress={() => router.push(`/category/${cat.id}` as never)}>
-                <View style={[styles.catCircle, { backgroundColor: cat.soft }]}>
-                  <cat.icon size={22} color={cat.tint} strokeWidth={1.8} />
-                </View>
-                <Text style={styles.catName} numberOfLines={2}>{cat.name.split(' & ')[0]}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
+        {/* Banner carousel — built from live category banners */}
+        {banners.length > 0 ? (
+          <>
+            <ScrollView
+              ref={carRef}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={e => setSlide(Math.round(e.nativeEvent.contentOffset.x / BANNER_W))}
+              style={{ marginTop: 14 }}
+              contentContainerStyle={{ paddingHorizontal: 16 }}
+              decelerationRate="fast"
+              snapToInterval={BANNER_W}
+            >
+              {banners.map(category => (
+                <TouchableOpacity
+                  key={category.id}
+                  style={[styles.banner, { width: BANNER_W }]}
+                  activeOpacity={0.9}
+                  onPress={() => router.push(`/category/${category.id}` as never)}
+                >
+                  {category.bannerUrl ? (
+                    <Image source={category.bannerUrl} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+                  ) : null}
+                  <View style={styles.bannerScrim} />
+                  <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+                    <View style={styles.bannerChip}>
+                      <Clock size={10} color="#fff" strokeWidth={2.4} />
+                      <Text style={styles.bannerChipText}>Shop now</Text>
+                    </View>
+                    <Text style={styles.bannerTitle} numberOfLines={2}>{category.title}</Text>
+                    <Text style={styles.bannerSub} numberOfLines={2}>{category.description || 'Explore the latest arrivals'}</Text>
+                    <View style={styles.bannerCta}>
+                      <Text style={styles.bannerCtaText}>Explore</Text>
+                      <ArrowRight size={12} color={C.ink} strokeWidth={2.6} />
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <View style={styles.dots}>
+              {banners.map((category, i) => <View key={category.id} style={[styles.dot, i === slide && styles.dotActive]} />)}
+            </View>
+          </>
+        ) : null}
+
+        {/* Live categories */}
+        {categories.length > 0 ? (
+          <View style={{ paddingHorizontal: 16, marginTop: 10 }}>
+            <SectionHeader
+              title="What do you need?"
+              sub={`${categories.length} categories · ${products.length} products live`}
+              actionLabel="See all"
+              onAction={() => router.push('/(tabs)/categories' as never)}
+            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingRight: 16 }}>
+              {categories.slice(0, 10).map(category => (
+                <CategoryShortcut key={category.id} category={category} />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
 
         {/* Recommended for You */}
-        <View style={{ paddingHorizontal: 16, marginTop: 24 }}>
-          <SectionHeader title="Recommended for You" sub="Picked from what you love" actionLabel="See all" onAction={() => router.push('/category/grocery' as never)} />
-          <HRow products={RECOMMENDED.slice(0, 10)} />
-        </View>
+        {recommended.length > 0 ? (
+          <View style={{ paddingHorizontal: 16, marginTop: 24 }}>
+            <SectionHeader title="Recommended for You" sub="Top rated from our shops" actionLabel="See all" onAction={() => router.push('/search' as never)} />
+            <HRow products={recommended} />
+          </View>
+        ) : null}
 
         {/* Best Sellers */}
-        <View style={{ paddingHorizontal: 16, marginTop: 26 }}>
-          <SectionHeader title="Best Sellers" sub="Most loved by your neighbourhood" />
-          <HRow products={BESTSELLERS.slice(0, 10)} />
-        </View>
+        {bestSellers.length > 0 ? (
+          <View style={{ paddingHorizontal: 16, marginTop: 26 }}>
+            <SectionHeader title="Best Sellers" sub="Most loved by your neighbourhood" />
+            <HRow products={bestSellers} />
+          </View>
+        ) : null}
 
         {/* Deals & Offers */}
-        <View style={{ paddingHorizontal: 16, marginTop: 26 }}>
-          <SectionHeader title="Deals & Offers" sub="Lowest prices of the season" actionLabel="All offers" onAction={() => router.push('/offers' as never)} />
-          <HRow products={DEALS.slice(0, 10)} accent />
-        </View>
+        {deals.length > 0 ? (
+          <View style={{ paddingHorizontal: 16, marginTop: 26 }}>
+            <SectionHeader title="Deals & Offers" sub="Biggest discounts live right now" />
+            <HRow products={deals} />
+          </View>
+        ) : null}
 
         {/* Buy Again */}
-        {buyAgain.length > 0 && (
+        {buyAgain.length > 0 ? (
           <View style={{ paddingHorizontal: 16, marginTop: 26 }}>
             <SectionHeader title="Buy Again" sub="Your regulars, one tap away" />
             <HRow products={buyAgain} />
           </View>
-        )}
+        ) : null}
 
         {/* Recently Viewed */}
-        {recent.length > 0 && (
+        {recent.length > 0 ? (
           <View style={{ paddingHorizontal: 16, marginTop: 26 }}>
             <SectionHeader title="Recently Viewed" />
             <HRow products={recent} />
           </View>
-        )}
+        ) : null}
 
-        {/* Popular brands */}
-        <View style={{ paddingHorizontal: 16, marginTop: 26 }}>
-          <SectionHeader title="Popular Brands" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 16 }}>
-            {BRANDS.map(b => (
-              <View key={b} style={styles.brandChip}>
-                <View style={styles.brandAvatar}><Text style={styles.brandLetter}>{b[0]}</Text></View>
-                <Text style={styles.brandName}>{b}</Text>
-              </View>
-            ))}
-          </ScrollView>
-        </View>
+        {/* Shops on Manav Sawa Ecart */}
+        {shops.length > 0 ? (
+          <View style={{ paddingHorizontal: 16, marginTop: 26 }}>
+            <SectionHeader title="Shops near you" sub="Verified sellers on Manav Sawa Ecart" />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 16 }}>
+              {shops.map(shop => (
+                <View key={shop} style={styles.brandChip}>
+                  <View style={styles.brandAvatar}><Store size={15} color={C.primary} strokeWidth={2.1} /></View>
+                  <Text style={styles.brandName}>{shop}</Text>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
 
         {/* Trust / benefits */}
         <View style={{ paddingHorizontal: 16, marginTop: 28 }}>
@@ -213,6 +273,18 @@ export default function HomeScreen() {
             ))}
           </View>
         </View>
+
+        {!isError && products.length === 0 ? (
+          <View style={{ paddingTop: 20 }}>
+            <EmptyState
+              icon={<Package size={30} color={C.primary} strokeWidth={1.8} />}
+              title="No products yet"
+              sub="Products added by shopkeepers will appear here automatically."
+              actionLabel="Refresh"
+              onAction={refetch}
+            />
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -220,11 +292,26 @@ export default function HomeScreen() {
 
 const searchExpress = { backgroundColor: C.blue, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 3, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 };
 
-function HRow({ products, accent }: { products: Product[]; accent?: boolean }) {
+function CategoryShortcut({ category }: { category: LiveCategory }) {
+  return (
+    <TouchableOpacity style={styles.catItem} activeOpacity={0.7} onPress={() => router.push(`/category/${category.id}` as never)}>
+      <View style={[styles.catCircle, { backgroundColor: category.soft }]}>
+        {category.imageUrl ? (
+          <Image source={category.imageUrl} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} accessibilityLabel={category.title} />
+        ) : (
+          <category.icon size={22} color={category.tint} strokeWidth={1.8} />
+        )}
+      </View>
+      <Text style={styles.catName} numberOfLines={2}>{category.title}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function HRow({ products }: { products: LiveProduct[] }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 16 }}>
-      {products.map(p => (
-        <ProductCard key={p.id} product={p} width={accent ? 152 : 150} />
+      {products.map(product => (
+        <LiveProductCard key={product.id} product={product} width={152} />
       ))}
     </ScrollView>
   );
@@ -298,12 +385,14 @@ const styles = StyleSheet.create({
   searchText: { flex: 1, fontSize: 13.5, color: C.faint, fontWeight: '600' },
   expressText: { color: '#fff', fontSize: 9.5, fontWeight: '800', letterSpacing: 0.3 },
   banner: {
-    borderRadius: 20, padding: 18, flexDirection: 'row', alignItems: 'center', marginRight: 12,
+    borderRadius: 20, padding: 18, flexDirection: 'row', alignItems: 'flex-end',
+    marginRight: 12, overflow: 'hidden', backgroundColor: C.dark, minHeight: 168,
   },
-  bannerChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' },
-  bannerChipText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.5 },
-  bannerTitle: { fontSize: 21, fontWeight: '900', marginTop: 10, letterSpacing: -0.4 },
-  bannerSub: { fontSize: 12, marginTop: 5, opacity: 0.85, lineHeight: 17 },
+  bannerScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(9,26,18,0.52)' },
+  bannerChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.2)' },
+  bannerChipText: { fontSize: 9, fontWeight: '800', letterSpacing: 0.5, color: '#fff' },
+  bannerTitle: { fontSize: 21, fontWeight: '900', marginTop: 10, letterSpacing: -0.4, color: '#fff' },
+  bannerSub: { fontSize: 12, marginTop: 5, lineHeight: 17, color: 'rgba(255,255,255,0.85)' },
   bannerCta: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, marginTop: 14, alignSelf: 'flex-start' },
   bannerCtaText: { fontSize: 11.5, fontWeight: '800', color: C.ink },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: 10 },
@@ -312,7 +401,7 @@ const styles = StyleSheet.create({
   catItem: { alignItems: 'center', width: 66 },
   catCircle: {
     width: 60, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: 'rgba(0,0,0,0.03)',
+    borderWidth: 1, borderColor: 'rgba(0,0,0,0.03)', overflow: 'hidden',
   },
   catName: { fontSize: 10.5, fontWeight: '700', color: C.ink, textAlign: 'center', marginTop: 7, lineHeight: 13 },
   brandChip: {

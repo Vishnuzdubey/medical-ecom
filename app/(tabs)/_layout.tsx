@@ -21,7 +21,6 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="home" options={{ title: 'Home', tabBarIcon: ({ color, size }) => <Home size={size - 2} color={color} strokeWidth={2.1} /> }} />
       <Tabs.Screen name="categories" options={{ title: 'Categories', tabBarIcon: ({ color, size }) => <LayoutGrid size={size - 2} color={color} strokeWidth={2.1} /> }} />
-      <Tabs.Screen name="quick" options={{ title: 'Express', tabBarIcon: ({ color, size }) => <Zap size={size - 2} color={color} strokeWidth={2.1} /> }} />
       <Tabs.Screen name="orders" options={{ title: 'My Orders', tabBarIcon: ({ color, size }) => <Package size={size - 2} color={color} strokeWidth={2.1} /> }} />
       <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: ({ color, size }) => <CircleUserRound size={size - 2} color={color} strokeWidth={2.1} /> }} />
     </Tabs>

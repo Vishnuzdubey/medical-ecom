@@ -1,4 +1,5 @@
 import C from '@/constants/colors';
+import { BRAND } from '@/constants/brand';
 import { useStore } from '@/store/StoreContext';
 import type { PaymentMethod } from '@/types';
 import Constants from 'expo-constants';
@@ -42,7 +43,7 @@ export default function PaymentScreen() {
     launchStarted.current = true;
     if (Platform.OS === 'web' || Constants.executionEnvironment === 'storeClient') {
       setServerState('unavailable');
-      setServerMessage('Online payment needs the installed GharKart development app.');
+      setServerMessage('Online payment needs the installed Manav Sawa Ecart development app.');
       return;
     }
     if (!orderId || !razorpayKeyId) {
@@ -57,7 +58,7 @@ export default function PaymentScreen() {
           key: razorpayKeyId,
           amount: amount ?? '0',
           currency: 'INR',
-          name: 'GharKart',
+          name: BRAND.name,
           order_id: orderId,
           prefill: { name, email, contact: phone },
           theme: { color: C.primary },

@@ -1,18 +1,20 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Pressable } from 'react-native';
 import { router, Stack } from 'expo-router';
-import { Zap, ShoppingBasket, BadgePercent, ChevronRight } from 'lucide-react-native';
+import { ChevronRight, ShieldCheck, Store, Package } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import C from '@/constants/colors';
+import { BRAND } from '@/constants/brand';
+import { LogoMark } from '@/components/Logo';
 import { useStore } from '@/store/StoreContext';
 
 const { width } = Dimensions.get('window');
 
 interface Slide { icon: LucideIcon; tint: string; soft: string; title: string; sub: string; }
 const SLIDES: Slide[] = [
-  { icon: Zap, tint: C.blue, soft: C.blueSoft, title: 'Express in 10 minutes', sub: 'Milk, bread, eggs and midnight cravings — delivered before the kettle boils.' },
-  { icon: ShoppingBasket, tint: C.primary, soft: C.primarySoft, title: 'Everything for your ghar', sub: '5,000+ groceries, household and personal care products at honest prices.' },
-  { icon: BadgePercent, tint: C.accent, soft: C.accentSoft, title: 'Deals worth filling up on', sub: 'Daily offers, bank discounts and combo deals on your favourite brands.' },
+  { icon: Store, tint: C.primary, soft: C.primarySoft, title: 'Shop local, shop fresh', sub: 'Products listed live by verified shopkeepers in your neighbourhood.' },
+  { icon: Package, tint: C.blue, soft: C.blueSoft, title: 'Everything in one cart', sub: 'Browse every category and add products straight from the shop shelves.' },
+  { icon: ShieldCheck, tint: C.accent, soft: C.accentSoft, title: 'Track every order', sub: 'Follow your order from confirmation to delivery, right inside the app.' },
 ];
 
 export default function Onboarding() {
@@ -33,6 +35,10 @@ export default function Onboarding() {
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
+      <View style={styles.brandBar}>
+        <LogoMark size={34} radius={11} />
+        <Text style={styles.brandText}>{BRAND.name}</Text>
+      </View>
       <TouchableOpacity style={styles.skip} onPress={finish} activeOpacity={0.6}>
         <Text style={styles.skipText}>Skip</Text>
       </TouchableOpacity>
@@ -74,6 +80,11 @@ export default function Onboarding() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
+  brandBar: {
+    position: 'absolute', top: 52, left: 22, zIndex: 10,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+  },
+  brandText: { fontSize: 14.5, fontWeight: '900', color: C.ink, letterSpacing: -0.3 },
   skip: { position: 'absolute', top: 54, right: 22, zIndex: 10, padding: 8 },
   skipText: { fontSize: 14, fontWeight: '700', color: C.sub },
   slide: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40, paddingBottom: 80 },

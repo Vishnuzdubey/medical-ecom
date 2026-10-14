@@ -1,5 +1,5 @@
 /**
- * GharKart design tokens — warm premium grocery palette.
+ * Manav Sawa Ecart design tokens — warm premium grocery palette.
  */
 const C = {
   bg: '#F7F5F0',

@@ -7,9 +7,9 @@ import * as Haptics from 'expo-haptics';
 import C from '@/constants/colors';
 
 const STEPS = [
-  { icon: Share2, title: 'Share your code', sub: 'Send GharKart2026 to friends & family' },
+  { icon: Share2, title: 'Share your code', sub: 'Send MANAV2026 to friends & family' },
   { icon: UserPlus, title: 'Friend places first order', sub: 'They get ₹100 off instantly' },
-  { icon: Coins, title: 'You earn ₹100', sub: 'Credited as GharKart wallet cash' },
+  { icon: Coins, title: 'You earn ₹100', sub: 'Credited as Manav Sawa Ecart wallet cash' },
 ];
 
 export default function ReferScreen() {
@@ -17,7 +17,7 @@ export default function ReferScreen() {
 
   const share = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    Share.share({ message: 'Shop groceries on GharKart — use my code GHAR2026 and get ₹100 off your first order! 🛒' }).catch(() => {});
+    Share.share({ message: 'Shop groceries on Manav Sawa Ecart — use my code MANAV2026 and get ₹100 off your first order! 🛒' }).catch(() => {});
   };
 
   return (

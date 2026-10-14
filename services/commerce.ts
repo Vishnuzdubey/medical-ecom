@@ -46,6 +46,78 @@ export interface ServerCart {
   itemCount: number;
 }
 
+export interface OrderSummaryVariant {
+  id?: string;
+  name?: string;
+  mrp?: string;
+  images?: string[];
+  averageRating?: number | null;
+  totalReviews?: number;
+}
+
+export interface OrderSummaryItem {
+  item?: Partial<InventoryItem> | null;
+  variant?: OrderSummaryVariant | null;
+  isRatedByMe?: boolean;
+  myRating?: number | null;
+  averageRating?: number | null;
+}
+
+export interface ServerOrderSummary {
+  id: string;
+  paymentType: string;
+  grandTotal: string | number;
+  status: string;
+  createdAt: string;
+  shopkeeper?: { shopname?: string } | null;
+  orderItems: OrderSummaryItem[];
+}
+
+export interface ServerOrderDetailItem {
+  id?: string;
+  orderId?: string;
+  productId?: string;
+  variantId?: string;
+  productName?: string;
+  variantName?: string;
+  sku?: string;
+  quantity?: number;
+  mrp?: string | number;
+  sellingPrice?: string | number;
+  discount?: string | number;
+  total?: string | number;
+  imageUrl?: string | null;
+  itemId?: string;
+  item?: Partial<InventoryItem> | null;
+  variant?: Partial<InventoryVariant> | null;
+}
+
+export interface ServerOrderDetail {
+  id: string;
+  customerId: string;
+  shopkeeperId: string;
+  paymentType: string;
+  discountAmount: string | number;
+  shippingCharge: string | number;
+  platformFee: string | number;
+  taxAmount: string | number;
+  rewardDiscount: string | number;
+  grandTotal: string | number;
+  couponId?: string | null;
+  couponCode?: string | null;
+  rewardPointsUsed?: number;
+  notes?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  status: string;
+  deliveryAddressId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  orderItems: ServerOrderDetailItem[];
+  shopkeeper?: { shopname?: string } | null;
+  deliveryAddress?: Partial<ServerAddress> | null;
+}
+
 export interface ServerCheckoutResult {
   success: true;
   type: 'ONLINE' | 'COD' | string;
@@ -89,11 +161,52 @@ export async function addServerAddress(token: string, address: AddressInput): Pr
   return parseResponse<ServerAddress>(response, 'address', 'Unable to save this address.');
 }
 
+export async function updateServerAddress(token: string, addressId: string, address: AddressInput): Promise<ServerAddress> {
+  const response = await fetch(`${API_BASE_URL}/user/address/update/${encodeURIComponent(addressId)}`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(address),
+  });
+  return parseResponse<ServerAddress>(response, 'address', 'Unable to update this address.');
+}
+
 export async function getServerCart(token: string): Promise<ServerCart> {
   const response = await fetch(`${API_BASE_URL}/user/cart`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   return parseResponse<ServerCart>(response, 'cart', 'Unable to load your cart.');
+}
+
+export async function getOrders(token: string): Promise<ServerOrderSummary[]> {
+  const response = await fetch(`${API_BASE_URL}/user/orders/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseResponse<ServerOrderSummary[]>(response, 'orders', 'Unable to load your orders.');
+}
+
+export async function getOrderById(token: string, orderId: string): Promise<ServerOrderDetail> {
+  const response = await fetch(`${API_BASE_URL}/user/orders/${encodeURIComponent(orderId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseResponse<ServerOrderDetail>(response, 'order', 'Unable to load this order.');
+}
+
+export async function cancelOrder(token: string, orderId: string, reason?: string): Promise<ServerOrderDetail | null> {
+  const response = await fetch(`${API_BASE_URL}/user/orders/${encodeURIComponent(orderId)}/cancel`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(reason ? { reason } : {}),
+  });
+  const result = await response.json().catch(() => null) as {
+    success?: boolean;
+    order?: ServerOrderDetail;
+    message?: string;
+    error?: string;
+  } | null;
+  if (!response.ok || !result?.success) {
+    throw new Error(result?.message || result?.error || 'Unable to cancel this order.');
+  }
+  return result.order ?? null;
 }
 
 export async function addServerCartItem(token: string, itemId: string, variantId: string, quantity: number): Promise<void> {

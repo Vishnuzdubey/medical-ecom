@@ -1,8 +1,9 @@
 import C from '@/constants/colors';
+import { LogoWordmark } from '@/components/Logo';
 import { useStore } from '@/store/StoreContext';
 import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
-import { ArrowLeft, ShieldCheck, ShoppingBasket } from 'lucide-react-native';
+import { ArrowLeft, ShieldCheck } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
@@ -58,8 +59,7 @@ export default function Login() {
         </TouchableOpacity>
 
         <View style={styles.brand}>
-          <View style={styles.logo}><ShoppingBasket size={22} color="#fff" strokeWidth={1.9} /></View>
-          <Text style={styles.brandName}>GharKart</Text>
+          <LogoWordmark size={40} textSize={20} />
         </View>
 
         <View style={styles.body}>
@@ -90,7 +90,7 @@ export default function Login() {
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.modeSwitch} onPress={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(''); }} activeOpacity={0.7}>
-            <Text style={styles.modeSwitchText}>{mode === 'signin' ? 'New to GharKart? ' : 'Already have an account? '}<Text style={styles.modeSwitchAction}>{mode === 'signin' ? 'Create account' : 'Sign in'}</Text></Text>
+            <Text style={styles.modeSwitchText}>{mode === 'signin' ? 'New to Manav Sawa Ecart? ' : 'Already have an account? '}<Text style={styles.modeSwitchAction}>{mode === 'signin' ? 'Create account' : 'Sign in'}</Text></Text>
           </TouchableOpacity>
 
           <View style={styles.trust}>
@@ -109,8 +109,6 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingHorizontal: 26, paddingBottom: 30 },
   back: { marginTop: 58, width: 42, height: 42, borderRadius: 14, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 34 },
-  logo: { width: 40, height: 40, borderRadius: 13, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
-  brandName: { fontSize: 20, fontWeight: '900', color: C.ink },
   body: { marginTop: 46 },
   title: { fontSize: 27, fontWeight: '900', color: C.ink },
   sub: { fontSize: 14, color: C.sub, marginTop: 8, lineHeight: 20 },

@@ -57,7 +57,7 @@ export default function CheckoutScreen() {
     try {
       if (useServerCart && token) {
         if (method !== 'cod' && (Platform.OS === 'web' || Constants.executionEnvironment === 'storeClient')) {
-          setCheckoutError('Online payment requires the installed GharKart development app. Open this flow in that app, or choose Cash on Delivery.');
+          setCheckoutError('Online payment requires the installed Manav Sawa Ecart development app. Open this flow in that app, or choose Cash on Delivery.');
           return;
         }
         const checkout = await checkoutServerCart(token, address.id, method === 'cod' ? 'COD' : 'ONLINE');

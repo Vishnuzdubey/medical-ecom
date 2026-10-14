@@ -59,7 +59,7 @@ function LocalProductDetails({ product }: { product: Product }) {
             <ArrowLeft size={20} color={C.ink} strokeWidth={2.2} />
           </TouchableOpacity>
           <View style={{ flexDirection: 'row', gap: 9 }}>
-            <TouchableOpacity style={styles.circle} onPress={() => Share.share({ message: `Check out ${product.name} on GharKart — ₹${product.price} only!` })} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.circle} onPress={() => Share.share({ message: `Check out ${product.name} on Manav Sawa Ecart — ₹${product.price} only!` })} activeOpacity={0.7}>
               <Share2 size={18} color={C.ink} strokeWidth={2.1} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.circle} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); toggleWishlist(product.id); }} activeOpacity={0.7}>

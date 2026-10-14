@@ -1,8 +1,8 @@
 import { byId, COUPONS } from '@/data/catalog';
 import type { AuthCustomer, AuthUser, Gender } from '@/services/auth';
-import { signIn as apiSignIn, signUp as apiSignUp, clearStoredSession, readStoredSession, saveSession } from '@/services/auth';
+import { signIn as apiSignIn, signUp as apiSignUp, clearStoredSession, readOnboarded, readStoredSession, saveOnboarded, saveSession } from '@/services/auth';
 import type { AddressInput, ServerAddress } from '@/services/commerce';
-import { addServerAddress, getAddresses } from '@/services/commerce';
+import { addServerAddress, getAddresses, updateServerAddress } from '@/services/commerce';
 import type { Address, AppNotification, CartItem, Order, OrderStatus, PaymentMethod } from '@/types';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
@@ -64,6 +64,7 @@ type StoreValue = {
   applyCoupon: (code: string | null) => boolean;
   selectAddress: (id: string) => void;
   addAddress: (address: NewAddress) => Promise<void>;
+  updateAddress: (id: string, address: NewAddress) => Promise<void>;
   refreshAddresses: () => Promise<void>;
   placeOrder: (payment: PaymentMethod) => string | null;
   markAllRead: () => void;
@@ -90,14 +91,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    readStoredSession()
-      .then(session => {
-        if (!active || !session) return;
+    Promise.all([readStoredSession(), readOnboarded()])
+      .then(([session, onboarded]) => {
+        if (!active) return;
+        setOnboarded(onboarded);
+        if (!session) {
+          setToken(null);
+          setUser(null);
+          setCustomer(null);
+          return;
+        }
         setToken(session.token);
         setUser(session.user);
         setCustomer(session.customer ?? null);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!active) return;
+        setToken(null);
+        setUser(null);
+        setCustomer(null);
+      })
       .finally(() => { if (active) setHydrated(true); });
     return () => { active = false; };
   }, []);
@@ -215,18 +228,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setSelectedAddressId(next.id);
   };
 
+  const updateAddress = async (id: string, address: NewAddress) => {
+    if (!token) throw new Error('Sign in to update this delivery address.');
+    const saved = await updateServerAddress(token, id, address);
+    const next = toAppAddress(saved, user);
+    setAddresses(current => current.map(item => item.id === id ? next : item));
+  };
+
   const value: StoreValue = {
     hydrated, onboarded, user, customer, token,
     location: addresses.find(a => a.id === selectedAddressId)?.area ?? 'Select location',
     cart, totals, couponCode, addresses, addressesLoading, addressesError, selectedAddressId, wishlist, recentlyViewed, orders, notifications,
-    completeOnboarding: () => setOnboarded(true),
+    completeOnboarding: () => { setOnboarded(true); void saveOnboarded(true); },
     signIn, signUp, logout,
     addToCart, setQty,
     toggleWishlist: productId => setWishlist(items => items.includes(productId) ? items.filter(id => id !== productId) : [...items, productId]),
     viewProduct: productId => setRecentlyViewed(items => [productId, ...items.filter(id => id !== productId)].slice(0, 10)),
     applyCoupon: code => { if (!code) { setCouponCode(''); return true; } const valid = COUPONS.some(c => c.code === code.toUpperCase()); if (valid) setCouponCode(code.toUpperCase()); return valid; },
     selectAddress: id => setSelectedAddressId(id),
-    addAddress, refreshAddresses,
+    addAddress, updateAddress, refreshAddresses,
     placeOrder,
     markAllRead: () => setNotifications(items => items.map(item => ({ ...item, read: true }))),
   };

@@ -1,31 +1,52 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, Stack } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Search as SearchIcon, X, TrendingUp, SearchX } from 'lucide-react-native';
 import C from '@/constants/colors';
-import { ALL_PRODUCTS, PRODUCTS_BY_CAT, CATEGORIES } from '@/data/catalog';
-import ProductCard from '@/components/ProductCard';
+import { useStore } from '@/store/StoreContext';
+import { useLiveCatalog } from '@/hooks/useLiveCatalog';
+import { toLiveProduct } from '@/services/catalog-view';
+import { searchInventoryItems } from '@/services/inventory';
+import LiveProductCard from '@/components/LiveProductCard';
 import { EmptyState } from '@/components/ui';
-
-const TRENDING = ['Milk', 'Atta', 'Maggi', 'Ghee', 'Detergent', 'Coffee', 'Biscuits', 'Eggs'];
 
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
+  const { token, user } = useStore();
   const [q, setQ] = useState('');
+  const [debounced, setDebounced] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
+  const { products, categories } = useLiveCatalog();
 
-  const results = useMemo(() => {
-    const query = q.trim().toLowerCase();
-    if (query.length < 2) return [];
-    const catHit = CATEGORIES.find(c => c.name.toLowerCase().includes(query));
-    const list = catHit ? [...PRODUCTS_BY_CAT(catHit.id), ...ALL_PRODUCTS.filter(p => !catHit || p.category !== catHit.id)] : ALL_PRODUCTS;
-    return list.filter(p =>
-      p.name.toLowerCase().includes(query) ||
-      p.brand.toLowerCase().includes(query) ||
-      p.category.includes(query),
-    );
+  useEffect(() => {
+    const term = q.trim();
+    const timer = setTimeout(() => setDebounced(term), 320);
+    return () => clearTimeout(timer);
   }, [q]);
+
+  const searchEnabled = debounced.length >= 2 && !!token;
+  const searchQuery = useQuery({
+    queryKey: ['inventory', 'search', user?.id, debounced],
+    queryFn: () => searchInventoryItems(token!, debounced),
+    enabled: searchEnabled,
+    staleTime: 60 * 1000,
+  });
+
+  const trending = useMemo(
+    () => (categories.length ? categories.slice(0, 8).map(category => category.title) : products.slice(0, 8).map(product => product.title.split(' ')[0])),
+    [categories, products],
+  );
+
+  const results = useMemo(
+    () => (searchQuery.data ?? []).map(toLiveProduct),
+    [searchQuery.data],
+  );
+
+  const searching = searchEnabled && searchQuery.isFetching;
+  const showSearchError = searchEnabled && searchQuery.isError;
+  const showLoading = searchEnabled && searchQuery.isLoading;
 
   const commit = (term: string) => {
     setQ(term);
@@ -75,31 +96,44 @@ export default function SearchScreen() {
           )}
           <View style={[styles.labelRow, recent.length === 0 && { marginTop: 0 }]}>
             <TrendingUp size={14} color={C.accent} strokeWidth={2.4} />
-            <Text style={[styles.label, { marginBottom: 0 }]}>TRENDING NEAR YOU</Text>
+            <Text style={[styles.label, { marginBottom: 0 }]}>TRENDING IN OUR SHOPS</Text>
           </View>
           <View style={styles.chips}>
-            {TRENDING.map(t => (
+            {trending.map(t => (
               <TouchableOpacity key={t} style={[styles.chip, styles.chipTrending]} onPress={() => commit(t)} activeOpacity={0.7}>
                 <Text style={[styles.chipText, { color: C.accent }]}>{t}</Text>
               </TouchableOpacity>
             ))}
           </View>
         </ScrollView>
+      ) : showLoading ? (
+        <View style={styles.state}><ActivityIndicator color={C.primary} /><Text style={styles.stateText}>Searching products</Text></View>
+      ) : showSearchError ? (
+        <EmptyState
+          icon={<SearchX size={30} color={C.sub} strokeWidth={1.8} />}
+          title="Search unavailable"
+          sub={searchQuery.error?.message ?? 'Unable to search right now.'}
+          actionLabel="Try Again"
+          onAction={() => { void searchQuery.refetch(); }}
+        />
       ) : results.length === 0 ? (
         <EmptyState
           icon={<SearchX size={30} color={C.sub} strokeWidth={1.8} />}
-          title={`No results for "${q}"`}
-          sub="Check the spelling or try a more common term like 'milk' or 'atta'."
+          title={`No results for “${debounced}”`}
+          sub="Check the spelling or try a different product, brand or shop name."
           actionLabel="Clear Search"
           onAction={() => setQ('')}
         />
       ) : (
         <ScrollView contentContainerStyle={styles.grid} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          <Text style={styles.count}>{results.length} result{results.length !== 1 ? 's' : ''} for "{q}"</Text>
+          <View style={styles.countRow}>
+            <Text style={styles.count}>{results.length} result{results.length !== 1 ? 's' : ''} for “{debounced}”</Text>
+            {searching ? <ActivityIndicator size="small" color={C.primary} /> : null}
+          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            {results.map(p => (
-              <View key={p.id} style={{ width: '47.5%' }}>
-                <ProductCard product={p} />
+            {results.map(product => (
+              <View key={product.id} style={{ width: '47.5%' }}>
+                <LiveProductCard product={product} />
               </View>
             ))}
           </View>
@@ -125,5 +159,8 @@ const styles = StyleSheet.create({
   chipTrending: { backgroundColor: C.accentSoft, borderColor: 'rgba(244,98,14,0.18)' },
   chipText: { fontSize: 12.5, fontWeight: '700', color: C.ink },
   grid: { padding: 16, paddingTop: 8 },
-  count: { fontSize: 12, fontWeight: '700', color: C.sub, marginBottom: 12 },
+  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  count: { fontSize: 12, fontWeight: '700', color: C.sub },
+  state: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingBottom: 60 },
+  stateText: { fontSize: 12.5, color: C.sub, fontWeight: '600' },
 });
