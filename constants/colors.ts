@@ -1,5 +1,5 @@
 /**
- * Manav Sawa Ecart design tokens — warm premium grocery palette.
+ * Manav Sewa Ecart design tokens — warm premium grocery palette.
  */
 const C = {
   bg: '#F7F5F0',

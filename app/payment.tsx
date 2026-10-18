@@ -1,5 +1,5 @@
-import C from '@/constants/colors';
 import { BRAND } from '@/constants/brand';
+import C from '@/constants/colors';
 import { useStore } from '@/store/StoreContext';
 import type { PaymentMethod } from '@/types';
 import Constants from 'expo-constants';
@@ -43,7 +43,7 @@ export default function PaymentScreen() {
     launchStarted.current = true;
     if (Platform.OS === 'web' || Constants.executionEnvironment === 'storeClient') {
       setServerState('unavailable');
-      setServerMessage('Online payment needs the installed Manav Sawa Ecart development app.');
+      setServerMessage('Online payment needs the installed Manav Sewa Ecart development app.');
       return;
     }
     if (!orderId || !razorpayKeyId) {

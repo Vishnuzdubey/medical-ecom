@@ -1,23 +1,31 @@
-import C from '@/constants/colors';
 import { LogoWordmark } from '@/components/Logo';
+import C from '@/constants/colors';
 import { useStore } from '@/store/StoreContext';
 import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
 import { ArrowLeft, ShieldCheck } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function Login() {
   const { signIn, signUp } = useStore();
+  const insets = useSafeAreaInsets();
+  const scrollViewRef = useRef<ScrollView>(null);
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [gender, setGender] = useState<'MALE' | 'FEMALE' | null>(null);
-  const [dateOfBirth, setDateOfBirth] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const scrollToFocusedInput = () => {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    }, 180);
+  };
 
   const submit = async () => {
     const normalizedEmail = email.trim().toLowerCase();
@@ -27,7 +35,6 @@ export default function Login() {
       if (!name.trim()) { setError('Enter your name'); return; }
       if (!/^\d{10}$/.test(phone)) { setError('Enter a valid 10-digit mobile number'); return; }
       if (!gender) { setError('Select your gender'); return; }
-      if (dateOfBirth && !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) { setError('Use YYYY-MM-DD for date of birth'); return; }
     }
     setError('');
     setBusy(true);
@@ -39,7 +46,6 @@ export default function Login() {
           name: name.trim(),
           gender,
           phone,
-          ...(dateOfBirth ? { dateOfBirth } : {}),
         });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       router.replace('/(tabs)/home' as never);
@@ -51,10 +57,20 @@ export default function Login() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={insets.top}
+    >
       <Stack.Screen options={{ headerShown: false }} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <TouchableOpacity style={styles.back} onPress={() => router.back()} activeOpacity={0.6}>
+      <ScrollView
+        ref={scrollViewRef}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 360 }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      >
+        <TouchableOpacity style={[styles.back, { marginTop: insets.top + 12 }]} onPress={() => router.back()} activeOpacity={0.6}>
           <ArrowLeft size={22} color={C.ink} strokeWidth={2.2} />
         </TouchableOpacity>
 
@@ -77,12 +93,11 @@ export default function Login() {
                   </TouchableOpacity>
                 ))}
               </View>
-              <TextInput style={styles.input} placeholder="Date of birth (YYYY-MM-DD, optional)" placeholderTextColor={C.faint} value={dateOfBirth} onChangeText={setDateOfBirth} autoCapitalize="none" />
             </>
           ) : null}
 
-          <TextInput style={styles.input} placeholder="Email address" placeholderTextColor={C.faint} value={email} onChangeText={value => { setEmail(value); setError(''); }} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
-          <TextInput style={styles.input} placeholder="Password" placeholderTextColor={C.faint} value={password} onChangeText={value => { setPassword(value); setError(''); }} secureTextEntry autoCapitalize="none" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} textContentType={mode === 'signin' ? 'password' : 'newPassword'} />
+          <TextInput style={styles.input} placeholder="Email address" placeholderTextColor={C.faint} value={email} onChangeText={value => { setEmail(value); setError(''); }} onFocus={scrollToFocusedInput} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" returnKeyType="next" />
+          <TextInput style={styles.input} placeholder="Password" placeholderTextColor={C.faint} value={password} onChangeText={value => { setPassword(value); setError(''); }} onFocus={scrollToFocusedInput} secureTextEntry autoCapitalize="none" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} textContentType={mode === 'signin' ? 'password' : 'newPassword'} returnKeyType="done" onSubmitEditing={submit} />
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <TouchableOpacity style={[styles.cta, busy && styles.ctaBusy]} onPress={submit} disabled={busy} activeOpacity={0.85}>
@@ -90,7 +105,7 @@ export default function Login() {
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.modeSwitch} onPress={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(''); }} activeOpacity={0.7}>
-            <Text style={styles.modeSwitchText}>{mode === 'signin' ? 'New to Manav Sawa Ecart? ' : 'Already have an account? '}<Text style={styles.modeSwitchAction}>{mode === 'signin' ? 'Create account' : 'Sign in'}</Text></Text>
+            <Text style={styles.modeSwitchText}>{mode === 'signin' ? 'New to Manav Sewa Ecart? ' : 'Already have an account? '}<Text style={styles.modeSwitchAction}>{mode === 'signin' ? 'Create account' : 'Sign in'}</Text></Text>
           </TouchableOpacity>
 
           <View style={styles.trust}>
@@ -106,10 +121,10 @@ export default function Login() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
-  content: { flexGrow: 1, paddingHorizontal: 26, paddingBottom: 30 },
-  back: { marginTop: 58, width: 42, height: 42, borderRadius: 14, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 34 },
-  body: { marginTop: 46 },
+  content: { flexGrow: 1, paddingHorizontal: 26 },
+  back: { width: 42, height: 42, borderRadius: 14, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 26 },
+  body: { marginTop: 34 },
   title: { fontSize: 27, fontWeight: '900', color: C.ink },
   sub: { fontSize: 14, color: C.sub, marginTop: 8, lineHeight: 20 },
   input: { height: 56, backgroundColor: C.bg, borderRadius: 14, paddingHorizontal: 15, marginTop: 13, borderWidth: 1.2, borderColor: C.line, color: C.ink, fontSize: 15 },

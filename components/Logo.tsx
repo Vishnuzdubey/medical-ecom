@@ -1,8 +1,8 @@
+import { LOGO } from '@/constants/brand';
+import C from '@/constants/colors';
+import { Image } from 'expo-image';
 import React from 'react';
 import { Text, View } from 'react-native';
-import { Image } from 'expo-image';
-import C from '@/constants/colors';
-import { LOGO } from '@/constants/brand';
 
 /** Brand logo mark, rendered as a crisp rounded tile. */
 export function LogoMark({ size = 40, radius, style }: { size?: number; radius?: number; style?: object }) {
@@ -13,7 +13,7 @@ export function LogoMark({ size = 40, radius, style }: { size?: number; radius?:
       style={[{ width: size, height: size, borderRadius: corner, backgroundColor: '#fff' }, style]}
       contentFit="contain"
       transition={120}
-      accessibilityLabel="Manav Sawa Ecart logo"
+      accessibilityLabel="Manav Sewa Ecart logo"
     />
   );
 }
@@ -29,7 +29,7 @@ export function LogoWordmark({ size = 40, textSize = 20, color = C.ink, style }:
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 9 }, style]}>
       <LogoMark size={size} />
       <Text style={{ fontSize: textSize, fontWeight: '900', color, letterSpacing: -0.4 }}>
-        Manav Sawa Ecart
+        Manav Sewa Ecart
       </Text>
     </View>
   );

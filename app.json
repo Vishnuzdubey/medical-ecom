@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Manav Sawa Ecart",
-    "slug": "manav-sawa-ecart",
+    "name": "Manav Sewa Ecart",
+    "slug": "manav-Sewa-ecart",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "manavsawa",
+    "scheme": "manavSewa",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
@@ -31,6 +31,12 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Manav Sewa Ecart to use your location to set a delivery address."
+        }
+      ],
       "expo-router",
       [
         "expo-splash-screen",

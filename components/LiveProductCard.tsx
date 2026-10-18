@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'rea
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Package, Star } from 'lucide-react-native';
+import { Heart, Package, Star } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import C from '@/constants/colors';
 import { useStore } from '@/store/StoreContext';
@@ -16,7 +16,7 @@ import { Stepper } from '@/components/ui';
  * search and wishlist screens.
  */
 export default function LiveProductCard({ product, width }: { product: LiveProduct; width?: number }) {
-  const { token, user, viewProduct } = useStore();
+  const { token, user, wishlist, toggleWishlist, viewProduct } = useStore();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const variant = product.defaultVariant;
@@ -29,6 +29,7 @@ export default function LiveProductCard({ product, width }: { product: LiveProdu
   });
   const cartLine = cartQuery.data?.items?.find(item => item.variantId === variant?.id || item.itemId === product.id);
   const quantity = cartLine?.quantity ?? 0;
+  const wished = wishlist.includes(product.id);
 
   const open = () => {
     viewProduct(product.id);
@@ -90,6 +91,15 @@ export default function LiveProductCard({ product, width }: { product: LiveProdu
         {outOfStock ? (
           <View style={styles.soldOut}><Text style={styles.soldOutText}>Out of stock</Text></View>
         ) : null}
+        <TouchableOpacity
+          style={styles.heart}
+          onPress={() => { void toggleWishlist(product.id, variant?.id); }}
+          hitSlop={8}
+          activeOpacity={0.7}
+          accessibilityLabel={wished ? 'Remove from wishlist' : 'Add to wishlist'}
+        >
+          <Heart size={16} color={wished ? C.danger : C.ink} fill={wished ? C.danger : 'transparent'} strokeWidth={2.1} />
+        </TouchableOpacity>
       </View>
 
       <Text style={styles.brand} numberOfLines={1}>{product.brand.toUpperCase()}</Text>
@@ -138,6 +148,7 @@ const styles = StyleSheet.create({
     width: '100%', aspectRatio: 1, borderRadius: 14, backgroundColor: C.bg,
     overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
   },
+  heart: { position: 'absolute', top: 7, right: 7, width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center', justifyContent: 'center' },
   discountBadge: {
     position: 'absolute', top: 6, left: 6, backgroundColor: C.primary,
     paddingHorizontal: 7, paddingVertical: 3, borderRadius: 7,

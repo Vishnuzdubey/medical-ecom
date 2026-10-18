@@ -1,15 +1,15 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Share } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router, Stack } from 'expo-router';
-import { ArrowLeft, Gift, Share2, Copy, Coins, UserPlus, PartyPopper } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
 import C from '@/constants/colors';
+import * as Haptics from 'expo-haptics';
+import { router, Stack } from 'expo-router';
+import { ArrowLeft, Coins, Copy, Gift, PartyPopper, Share2, UserPlus } from 'lucide-react-native';
+import React from 'react';
+import { ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const STEPS = [
   { icon: Share2, title: 'Share your code', sub: 'Send MANAV2026 to friends & family' },
   { icon: UserPlus, title: 'Friend places first order', sub: 'They get ₹100 off instantly' },
-  { icon: Coins, title: 'You earn ₹100', sub: 'Credited as Manav Sawa Ecart wallet cash' },
+  { icon: Coins, title: 'You earn ₹100', sub: 'Credited as Manav Sewa Ecart wallet cash' },
 ];
 
 export default function ReferScreen() {
@@ -17,7 +17,7 @@ export default function ReferScreen() {
 
   const share = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    Share.share({ message: 'Shop groceries on Manav Sawa Ecart — use my code MANAV2026 and get ₹100 off your first order! 🛒' }).catch(() => {});
+    Share.share({ message: 'Shop groceries on Manav Sewa Ecart — use my code MANAV2026 and get ₹100 off your first order! 🛒' }).catch(() => {});
   };
 
   return (

@@ -243,14 +243,14 @@ function ServerCartRow({ item, last, busy, onIncrement, onDecrement, onRemove }:
 }) {
   const product = item.item;
   const variant = item.variant ?? product?.defaultVariant;
-  const image = product?.featuredImage || product?.images?.[0] || variant?.images?.[0];
+  const image = item.imageUrl || product?.featuredImage || product?.images?.[0] || variant?.images?.[0];
   const quantity = item.quantity ?? 1;
   const price = Number(variant?.sellingPrice ?? 0) || 0;
   const mrp = Number(variant?.mrp ?? 0) || 0;
   return (
     <View style={[styles.itemRow, !last && styles.itemBorder]}>
       <View style={styles.serverThumb}>
-        {image ? <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={product?.title ?? 'Cart product'} /> : <ShoppingCart size={20} color={C.primary} />}
+        {image ? <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="contain" accessibilityLabel={product?.title ?? 'Cart product'} /> : <ShoppingCart size={20} color={C.primary} />}
       </View>
       <View style={{ flex: 1, marginLeft: 11 }}>
         <Text style={styles.itemName} numberOfLines={2}>{product?.title ?? 'Product'}</Text>

@@ -1,9 +1,9 @@
+import type { InventoryCategory, InventoryItem, InventoryVariant } from '@/services/inventory';
 import type { LucideIcon } from 'lucide-react-native';
 import {
-  Baby, Bath, Coffee, Cookie, CookingPot, CupSoda, Dog, Droplets, Flame, Milk,
-  Package, Pencil, Pill, Salad, ShoppingBasket, Sparkles, SprayCan, Wheat,
+    Baby, Bath, Coffee, Cookie, CookingPot, CupSoda, Dog, Droplets, Flame, Milk,
+    Package, Pencil, Pill, Salad, ShoppingBasket, Sparkles, SprayCan, Wheat,
 } from 'lucide-react-native';
-import type { InventoryCategory, InventoryItem, InventoryVariant } from '@/services/inventory';
 
 export interface LiveCategory {
   id: string;
@@ -130,7 +130,7 @@ export function toLiveProduct(item: InventoryItem): LiveProduct {
   return {
     id: item.id,
     title: item.title,
-    brand: item.shopkeeper?.shopname ?? item.category?.title ?? 'Manav Sawa Ecart',
+    brand: item.shopkeeper?.shopname ?? item.category?.title ?? 'Manav Sewa Ecart',
     size: defaultVariant?.name ?? item.unit ?? '',
     categoryId: item.categoryId,
     categoryTitle: item.category?.title ?? '',

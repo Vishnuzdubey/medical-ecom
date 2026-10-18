@@ -96,10 +96,10 @@ export default function InventoryProductDetails({ itemId }: { itemId: string }) 
             <ArrowLeft size={20} color={C.ink} strokeWidth={2.2} />
           </TouchableOpacity>
           <View style={styles.actions}>
-            <TouchableOpacity style={styles.circle} onPress={() => { void Share.share({ message: `Check out ${item.title} on Manav Sawa Ecart` }); }} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.circle} onPress={() => { void Share.share({ message: `Check out ${item.title} on Manav Sewa Ecart` }); }} activeOpacity={0.7}>
               <Share2 size={18} color={C.ink} strokeWidth={2.1} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.circle} onPress={() => toggleWishlist(item.id)} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.circle} onPress={() => { void toggleWishlist(item.id, selectedVariant?.id); }} activeOpacity={0.7}>
               <Heart size={18} color={wished ? C.danger : C.ink} fill={wished ? C.danger : 'transparent'} strokeWidth={2.1} />
             </TouchableOpacity>
           </View>

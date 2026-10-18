@@ -1,4 +1,5 @@
 import React from 'react';
+import FloatingCartBar from '@/components/FloatingCartBar';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -32,6 +33,7 @@ export default function RootLayout() {
           <Stack.Screen name="category/[id]" />
           <Stack.Screen name="product/[id]" />
         </Stack>
+        <FloatingCartBar />
       </StoreProvider>
     </QueryClientProvider>
   );

@@ -27,6 +27,7 @@ export interface ServerCartItem {
   itemId?: string;
   variantId?: string;
   quantity?: number;
+  imageUrl?: string | null;
   item?: Partial<InventoryItem> | null;
   variant?: Partial<InventoryVariant> | null;
 }

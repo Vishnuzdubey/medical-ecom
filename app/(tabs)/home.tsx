@@ -1,23 +1,32 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router, Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { Image } from 'expo-image';
-import {
-  MapPin, ChevronDown, Search, ShoppingCart, Heart, ShieldCheck, Zap,
-  BadgePercent, RotateCcw, ArrowRight, Clock, Package, Store,
-} from 'lucide-react-native';
-import C from '@/constants/colors';
-import { useStore } from '@/store/StoreContext';
-import { useLiveCatalog } from '@/hooks/useLiveCatalog';
-import type { LiveCategory, LiveProduct } from '@/services/catalog-view';
-import { uniqueShops } from '@/services/catalog-view';
-import { getOrders } from '@/services/commerce';
-import { useQuery } from '@tanstack/react-query';
 import LiveProductCard from '@/components/LiveProductCard';
 import { LogoMark } from '@/components/Logo';
 import { EmptyState, SectionHeader, Skeleton } from '@/components/ui';
+import C from '@/constants/colors';
+import { useLiveCatalog } from '@/hooks/useLiveCatalog';
+import type { LiveCategory, LiveProduct } from '@/services/catalog-view';
+import { getOrders } from '@/services/commerce';
+import { useStore } from '@/store/StoreContext';
+import { useQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { router, Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import {
+  ArrowRight,
+  BadgePercent,
+  ChevronDown,
+  Clock,
+  Heart,
+  MapPin,
+  Package,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  ShoppingCart,
+  Zap,
+} from 'lucide-react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
 const BANNER_W = width - 32;
@@ -88,8 +97,6 @@ export default function HomeScreen() {
     [recentlyViewed, products],
   );
 
-  const shops = useMemo(() => uniqueShops(products), [products]);
-
   if (isLoading) return <HomeSkeleton insets={insets} />;
 
   return (
@@ -97,38 +104,41 @@ export default function HomeScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar style="dark" />
 
-      {/* Header: location + wishlist + cart */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <LogoMark size={42} radius={14} />
-        <TouchableOpacity style={styles.locPill} onPress={() => router.push('/addresses' as never)} activeOpacity={0.7}>
-          <View style={styles.locIcon}><MapPin size={14} color="#fff" strokeWidth={2.4} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.locLabel}>DELIVER TO</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-              <Text style={styles.locText} numberOfLines={1}>{location}</Text>
-              <ChevronDown size={13} color={C.ink} strokeWidth={2.6} />
+      <View style={styles.topArea}>
+        {/* Header: location + wishlist + cart */}
+        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+          <LogoMark size={42} radius={14} />
+          <TouchableOpacity style={styles.locPill} onPress={() => router.push('/addresses' as never)} activeOpacity={0.7}>
+            <View style={styles.locIcon}><MapPin size={14} color="#fff" strokeWidth={2.4} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.locLabel}>DELIVER TO</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                <Text style={styles.locText} numberOfLines={1}>{location}</Text>
+                <ChevronDown size={13} color={C.ink} strokeWidth={2.6} />
+              </View>
             </View>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/wishlist' as never)} activeOpacity={0.7}>
+            <Heart size={20} color={wishlist.length ? C.danger : C.ink} fill={wishlist.length ? C.danger : 'transparent'} strokeWidth={2} />
+            {wishlist.length > 0 && <Badge n={wishlist.length} tint={C.danger} />}
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/cart' as never)} activeOpacity={0.7}>
+            <ShoppingCart size={20} color={C.ink} strokeWidth={2.1} />
+            {totals.itemCount > 0 && <Badge n={totals.itemCount} tint={C.primary} />}
+          </TouchableOpacity>
+        </View>
+
+        <Text style={styles.deliveryHeadline}>Fresh essentials, delivered to you</Text>
+        {/* Search bar */}
+        <TouchableOpacity style={styles.search} onPress={() => router.push('/search' as never)} activeOpacity={0.8}>
+          <Search size={20} color={C.ink} strokeWidth={2.2} />
+          <Text style={styles.searchText}>Search products, brands and more</Text>
+          <View style={searchExpress}>
+            <Zap size={9} color="#fff" fill="#fff" strokeWidth={0} />
+            <Text style={styles.expressText}>LIVE</Text>
           </View>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/wishlist' as never)} activeOpacity={0.7}>
-          <Heart size={20} color={wishlist.length ? C.danger : C.ink} fill={wishlist.length ? C.danger : 'transparent'} strokeWidth={2} />
-          {wishlist.length > 0 && <Badge n={wishlist.length} tint={C.danger} />}
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/cart' as never)} activeOpacity={0.7}>
-          <ShoppingCart size={20} color={C.ink} strokeWidth={2.1} />
-          {totals.itemCount > 0 && <Badge n={totals.itemCount} tint={C.primary} />}
-        </TouchableOpacity>
       </View>
-
-      {/* Search bar */}
-      <TouchableOpacity style={styles.search} onPress={() => router.push('/search' as never)} activeOpacity={0.8}>
-        <Search size={18} color={C.sub} strokeWidth={2.2} />
-        <Text style={styles.searchText}>Search products, brands and shops…</Text>
-        <View style={searchExpress}>
-          <Zap size={9} color="#fff" fill="#fff" strokeWidth={0} />
-          <Text style={styles.expressText}>Live</Text>
-        </View>
-      </TouchableOpacity>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         {isError ? (
@@ -140,6 +150,23 @@ export default function HomeScreen() {
               actionLabel="Try Again"
               onAction={refetch}
             />
+          </View>
+        ) : null}
+
+        {/* Live categories */}
+        {categories.length > 0 ? (
+          <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
+            <SectionHeader
+              title="Shop by category"
+              sub="Everything you need, in one place"
+              actionLabel="See all"
+              onAction={() => router.push('/(tabs)/categories' as never)}
+            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingRight: 16 }}>
+              {categories.slice(0, 10).map(category => (
+                <CategoryShortcut key={category.id} category={category} />
+              ))}
+            </ScrollView>
           </View>
         ) : null}
 
@@ -189,23 +216,6 @@ export default function HomeScreen() {
           </>
         ) : null}
 
-        {/* Live categories */}
-        {categories.length > 0 ? (
-          <View style={{ paddingHorizontal: 16, marginTop: 10 }}>
-            <SectionHeader
-              title="What do you need?"
-              sub={`${categories.length} categories · ${products.length} products live`}
-              actionLabel="See all"
-              onAction={() => router.push('/(tabs)/categories' as never)}
-            />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingRight: 16 }}>
-              {categories.slice(0, 10).map(category => (
-                <CategoryShortcut key={category.id} category={category} />
-              ))}
-            </ScrollView>
-          </View>
-        ) : null}
-
         {/* Recommended for You */}
         {recommended.length > 0 ? (
           <View style={{ paddingHorizontal: 16, marginTop: 24 }}>
@@ -243,21 +253,6 @@ export default function HomeScreen() {
           <View style={{ paddingHorizontal: 16, marginTop: 26 }}>
             <SectionHeader title="Recently Viewed" />
             <HRow products={recent} />
-          </View>
-        ) : null}
-
-        {/* Shops on Manav Sawa Ecart */}
-        {shops.length > 0 ? (
-          <View style={{ paddingHorizontal: 16, marginTop: 26 }}>
-            <SectionHeader title="Shops near you" sub="Verified sellers on Manav Sawa Ecart" />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 16 }}>
-              {shops.map(shop => (
-                <View key={shop} style={styles.brandChip}>
-                  <View style={styles.brandAvatar}><Store size={15} color={C.primary} strokeWidth={2.1} /></View>
-                  <Text style={styles.brandName}>{shop}</Text>
-                </View>
-              ))}
-            </ScrollView>
           </View>
         ) : null}
 
@@ -356,17 +351,19 @@ function HomeSkeleton({ insets }: { insets: { top: number } }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
+  topArea: { backgroundColor: C.goldSoft, paddingBottom: 16, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
   header: {
     flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 16, paddingBottom: 4,
   },
   locPill: {
     flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9,
-    backgroundColor: '#fff', borderRadius: 15, padding: 8, paddingRight: 10,
+    backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 15, padding: 8, paddingRight: 10,
     borderWidth: 1, borderColor: C.line, shadowColor: '#1A1D1A', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
   },
   locIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   locLabel: { fontSize: 8.5, fontWeight: '800', color: C.faint, letterSpacing: 1 },
   locText: { fontSize: 12.5, fontWeight: '800', color: C.ink, flexShrink: 1 },
+  deliveryHeadline: { paddingHorizontal: 16, marginTop: 10, color: C.ink, fontSize: 19, fontWeight: '900', letterSpacing: -0.4 },
   iconBtn: {
     width: 42, height: 42, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: C.line,
@@ -378,15 +375,15 @@ const styles = StyleSheet.create({
   badgeText: { color: '#fff', fontSize: 9.5, fontWeight: '900' },
   search: {
     flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 10,
-    backgroundColor: '#fff', borderRadius: 16, paddingHorizontal: 14, height: 48,
+    backgroundColor: '#fff', borderRadius: 17, paddingHorizontal: 15, height: 56,
     borderWidth: 1, borderColor: C.line,
     shadowColor: '#1A1D1A', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,
   },
-  searchText: { flex: 1, fontSize: 13.5, color: C.faint, fontWeight: '600' },
+  searchText: { flex: 1, fontSize: 14, color: C.sub, fontWeight: '600' },
   expressText: { color: '#fff', fontSize: 9.5, fontWeight: '800', letterSpacing: 0.3 },
   banner: {
     borderRadius: 20, padding: 18, flexDirection: 'row', alignItems: 'flex-end',
-    marginRight: 12, overflow: 'hidden', backgroundColor: C.dark, minHeight: 168,
+    marginRight: 12, overflow: 'hidden', backgroundColor: C.dark, minHeight: 190,
   },
   bannerScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(9,26,18,0.52)' },
   bannerChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.2)' },
@@ -400,17 +397,10 @@ const styles = StyleSheet.create({
   dotActive: { width: 18, backgroundColor: C.primary },
   catItem: { alignItems: 'center', width: 66 },
   catCircle: {
-    width: 60, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
+    width: 66, height: 66, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: 'rgba(0,0,0,0.03)', overflow: 'hidden',
   },
-  catName: { fontSize: 10.5, fontWeight: '700', color: C.ink, textAlign: 'center', marginTop: 7, lineHeight: 13 },
-  brandChip: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff',
-    borderRadius: 999, paddingLeft: 6, paddingRight: 14, paddingVertical: 6, borderWidth: 1, borderColor: C.line,
-  },
-  brandAvatar: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  brandLetter: { fontSize: 13, fontWeight: '900', color: C.primary },
-  brandName: { fontSize: 13, fontWeight: '700', color: C.ink },
+  catName: { fontSize: 11, fontWeight: '800', color: C.ink, textAlign: 'center', marginTop: 7, lineHeight: 14 },
   trustCard: {
     backgroundColor: '#fff', borderRadius: 20, flexDirection: 'row', flexWrap: 'wrap',
     borderWidth: 1, borderColor: C.line, overflow: 'hidden',

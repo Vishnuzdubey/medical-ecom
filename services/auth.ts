@@ -50,8 +50,8 @@ export interface SignupDetails {
   dateOfBirth?: string;
 }
 
-const SESSION_KEY = 'manavsawa.auth.session';
-const ONBOARDED_KEY = 'manavsawa.onboarded';
+const SESSION_KEY = 'manavSewa.auth.session';
+const ONBOARDED_KEY = 'manavSewa.onboarded';
 
 async function readValue(key: string): Promise<string | null> {
   try {

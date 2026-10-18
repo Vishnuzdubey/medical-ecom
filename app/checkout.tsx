@@ -28,7 +28,7 @@ const PAY_METHODS: { id: PaymentMethod; icon: typeof Smartphone; label: string; 
 export default function CheckoutScreen() {
   const { addresses, selectedAddressId, totals, couponCode, placeOrder, cart, token, user } = useStore();
   const insets = useSafeAreaInsets();
-  const [method, setMethod] = useState<PaymentMethod>('upi');
+  const [method, setMethod] = useState<PaymentMethod>('cod');
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const serverCartQuery = useQuery({
@@ -57,7 +57,7 @@ export default function CheckoutScreen() {
     try {
       if (useServerCart && token) {
         if (method !== 'cod' && (Platform.OS === 'web' || Constants.executionEnvironment === 'storeClient')) {
-          setCheckoutError('Online payment requires the installed Manav Sawa Ecart development app. Open this flow in that app, or choose Cash on Delivery.');
+          setCheckoutError('Online payment requires the installed Manav Sewa Ecart development app. Open this flow in that app, or choose Cash on Delivery.');
           return;
         }
         const checkout = await checkoutServerCart(token, address.id, method === 'cod' ? 'COD' : 'ONLINE');

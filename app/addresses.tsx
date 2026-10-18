@@ -1,18 +1,57 @@
 import C from '@/constants/colors';
 import { useStore } from '@/store/StoreContext';
 import * as Haptics from 'expo-haptics';
+import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
-import { AlertCircle, ArrowLeft, Check, Compass, MapPin, Plus, RefreshCw, X } from 'lucide-react-native';
+import MapView, { Marker, type Region } from 'react-native-maps';
+import { AlertCircle, ArrowLeft, Check, Compass, Crosshair, MapPin, Plus, RefreshCw, X } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export default function AddressesScreen() {
   const { addresses, addressesLoading, addressesError, selectedAddressId, selectAddress, addAddress, refreshAddresses } = useStore();
   const insets = useSafeAreaInsets();
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [form, setForm] = useState({ city: '', state: '', pincode: '', flatnumber: '', latitude: '', longitude: '' });
   const [error, setError] = useState('');
+
+  const applyCoordinate = async (latitude: number, longitude: number) => {
+    setForm(current => ({ ...current, latitude: latitude.toFixed(6), longitude: longitude.toFixed(6) }));
+    try {
+      const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
+      if (place) {
+        setForm(current => ({
+          ...current,
+          city: current.city || place.city || place.subregion || '',
+          state: current.state || place.region || '',
+          pincode: current.pincode || place.postalCode || '',
+        }));
+      }
+    } catch {
+      // Coordinates remain usable even when reverse geocoding is unavailable.
+    }
+  };
+
+  const locateCurrentPosition = async () => {
+    setLocating(true);
+    setError('');
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== Location.PermissionStatus.GRANTED) {
+        setError('Location permission is needed to use your current position.');
+        return;
+      }
+      const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      await applyCoordinate(current.coords.latitude, current.coords.longitude);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to get your current location.');
+    } finally {
+      setLocating(false);
+    }
+  };
 
   const save = async () => {
     const latitude = Number(form.latitude);
@@ -128,6 +167,34 @@ export default function AddressesScreen() {
                 <Text style={styles.coordinateHint}>Used to check service availability</Text>
               </View>
             </View>
+            <TouchableOpacity style={styles.mapButton} onPress={() => setMapOpen(open => !open)} activeOpacity={0.8}>
+              <MapPin size={16} color={C.primary} strokeWidth={2.2} />
+              <Text style={styles.mapButtonText}>{mapOpen ? 'Close map' : 'Choose location on map'}</Text>
+              <Text style={styles.mapButtonHint}>{mapOpen ? 'Tap anywhere to move the pin' : 'Auto-fill coordinates and address'}</Text>
+            </TouchableOpacity>
+            {mapOpen ? (
+              <View style={styles.mapWrap}>
+                {Platform.OS === 'web' ? (
+                  <Text style={styles.mapUnavailable}>Map selection is available in the Android and iOS app.</Text>
+                ) : (
+                  <MapView
+                    style={styles.map}
+                    initialRegion={getInitialRegion(form)}
+                    onPress={event => { void applyCoordinate(event.nativeEvent.coordinate.latitude, event.nativeEvent.coordinate.longitude); }}
+                    showsUserLocation
+                    showsMyLocationButton={false}
+                  >
+                    {form.latitude && form.longitude ? (
+                      <Marker coordinate={{ latitude: Number(form.latitude), longitude: Number(form.longitude) }} />
+                    ) : null}
+                  </MapView>
+                )}
+                <TouchableOpacity style={styles.currentLocation} onPress={() => { void locateCurrentPosition(); }} disabled={locating} activeOpacity={0.8}>
+                  {locating ? <ActivityIndicator size="small" color={C.primary} /> : <Crosshair size={17} color={C.primary} strokeWidth={2.2} />}
+                  <Text style={styles.currentLocationText}>{locating ? 'Locating…' : 'Use current location'}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
             <View style={styles.fieldRow}>
               <Field label="Latitude" placeholder="e.g. 18.5204" value={form.latitude} onChange={v => setForm(f => ({ ...f, latitude: v }))} keyboard="decimal-pad" />
               <Field label="Longitude" placeholder="e.g. 73.8567" value={form.longitude} onChange={v => setForm(f => ({ ...f, longitude: v }))} keyboard="decimal-pad" />
@@ -155,6 +222,17 @@ export default function AddressesScreen() {
       </ScrollView>
     </View>
   );
+}
+
+function getInitialRegion(form: { latitude: string; longitude: string }): Region {
+  const latitude = Number(form.latitude);
+  const longitude = Number(form.longitude);
+  return {
+    latitude: Number.isFinite(latitude) && latitude ? latitude : 20.5937,
+    longitude: Number.isFinite(longitude) && longitude ? longitude : 78.9629,
+    latitudeDelta: 0.08,
+    longitudeDelta: 0.08,
+  };
 }
 
 function Field({ label, placeholder, value, onChange, keyboard, autoCapitalize = 'none' }: {
@@ -219,6 +297,14 @@ const styles = StyleSheet.create({
   coordinateIcon: { width: 30, height: 30, borderRadius: 8, backgroundColor: C.blueSoft, alignItems: 'center', justifyContent: 'center' },
   coordinateTitle: { color: C.ink, fontSize: 11.5, fontWeight: '800' },
   coordinateHint: { color: C.sub, fontSize: 10, marginTop: 2 },
+  mapButton: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.primarySoft, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 10, marginBottom: 10 },
+  mapButtonText: { color: C.primary, fontSize: 12, fontWeight: '800' },
+  mapButtonHint: { flex: 1, color: C.sub, fontSize: 9.5, textAlign: 'right' },
+  mapWrap: { height: 220, borderRadius: 12, overflow: 'hidden', marginBottom: 12, backgroundColor: C.blueSoft, position: 'relative' },
+  map: { flex: 1 },
+  mapUnavailable: { flex: 1, textAlign: 'center', textAlignVertical: 'center', color: C.sub, paddingHorizontal: 25, fontSize: 12, fontWeight: '600' },
+  currentLocation: { position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 5, elevation: 3 },
+  currentLocationText: { color: C.primary, fontSize: 11, fontWeight: '800' },
   formError: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 3 },
   saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: C.primary, borderRadius: 9, minHeight: 48, marginTop: 10 },
   buttonBusy: { opacity: 0.7 },
