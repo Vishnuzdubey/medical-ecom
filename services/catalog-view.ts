@@ -2,7 +2,7 @@ import type { InventoryCategory, InventoryItem, InventoryVariant } from '@/servi
 import type { LucideIcon } from 'lucide-react-native';
 import {
     Baby, Bath, Coffee, Cookie, CookingPot, CupSoda, Dog, Droplets, Flame, Milk,
-    Package, Pencil, Pill, Salad, ShoppingBasket, Sparkles, SprayCan, Wheat,
+    Package, Pencil, Pill, Salad, ShoppingBasket, SprayCan, Wheat,
 } from 'lucide-react-native';
 
 export interface LiveCategory {
@@ -59,7 +59,6 @@ export interface LiveProduct {
 const TINTS = ['#0B7A43', '#D97706', '#CA8A04', '#A16207', '#DC2626', '#7C3AED', '#0284C7', '#0EA5E9', '#0891B2', '#DB2777'];
 
 const CATEGORY_ICONS: { match: string[]; icon: LucideIcon }[] = [
-  { match: ['moistur', 'cream', 'lotion', 'serum', 'sunscreen', 'face', 'skin', 'beauty', 'cosmetic'], icon: Sparkles },
   { match: ['hair', 'shampoo', 'oil'], icon: Droplets },
   { match: ['bath', 'body', 'soap', 'hygiene'], icon: Bath },
   { match: ['health', 'medicine', 'pharma', 'supplement'], icon: Pill },

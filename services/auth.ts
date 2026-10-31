@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-export const API_BASE_URL = 'https://shilomist-delta.vercel.app/api/v1';
+export const API_BASE_URL = 'https://zeptogkp.vercel.app/api/v1';
 
 export type Gender = 'MALE' | 'FEMALE';
 
