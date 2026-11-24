@@ -121,7 +121,7 @@ export interface ServerOrderDetail {
 
 export interface ServerCheckoutResult {
   success: true;
-  type: 'ONLINE' | 'COD' | string;
+  type: 'ONLINE' | 'COD';
   razorpayOrder?: {
     id: string;
     amount: number;
@@ -130,7 +130,20 @@ export interface ServerCheckoutResult {
   };
   razorpayKeyId?: string;
   orderId?: string;
-  order?: { id?: string };
+  order?: { id?: string; grandTotal?: string | number };
+  message?: string;
+}
+
+export interface CheckoutPaymentDetails {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+export interface CheckoutVerificationResult {
+  success: true;
+  orderId?: string;
+  order?: { id?: string; grandTotal?: string | number };
   message?: string;
 }
 
@@ -253,6 +266,35 @@ export async function checkoutServerCart(token: string, addressId: string, payme
   const result = await response.json().catch(() => null) as (ServerCheckoutResult & { error?: string }) | null;
   if (!response.ok || !result?.success) {
     throw new Error(result?.message || result?.error || 'Unable to start checkout. Please try again.');
+  }
+  if (result.type !== paymentType) {
+    throw new Error('Checkout returned a different payment type. Please try again.');
+  }
+  if (paymentType === 'ONLINE' && (
+    !result.razorpayKeyId
+    || !result.razorpayOrder?.id
+    || !Number.isFinite(result.razorpayOrder.amount)
+    || result.razorpayOrder.amount <= 0
+    || !result.razorpayOrder.currency
+  )) {
+    throw new Error('Checkout did not return valid Razorpay order details.');
+  }
+  return result;
+}
+
+export async function verifyServerCheckout(
+  token: string,
+  addressId: string,
+  payment: CheckoutPaymentDetails,
+): Promise<CheckoutVerificationResult> {
+  const response = await fetch(`${API_BASE_URL}/user/cart/verify-checkout`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ addressId, ...payment }),
+  });
+  const result = await response.json().catch(() => null) as (CheckoutVerificationResult & { success?: boolean; error?: string }) | null;
+  if (!response.ok || result?.success !== true) {
+    throw new Error(result?.message || result?.error || 'Payment verification failed. Your order is not confirmed.');
   }
   return result;
 }

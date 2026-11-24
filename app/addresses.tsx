@@ -1,12 +1,12 @@
 import C from '@/constants/colors';
+import AddressLocationMap from '@/components/AddressLocationMap';
 import { useStore } from '@/store/StoreContext';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
-import MapView, { Marker, type Region } from 'react-native-maps';
 import { AlertCircle, ArrowLeft, Check, Compass, Crosshair, MapPin, Plus, RefreshCw, X } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export default function AddressesScreen() {
   const { addresses, addressesLoading, addressesError, selectedAddressId, selectAddress, addAddress, refreshAddresses } = useStore();
@@ -174,21 +174,12 @@ export default function AddressesScreen() {
             </TouchableOpacity>
             {mapOpen ? (
               <View style={styles.mapWrap}>
-                {Platform.OS === 'web' ? (
-                  <Text style={styles.mapUnavailable}>Map selection is available in the Android and iOS app.</Text>
-                ) : (
-                  <MapView
-                    style={styles.map}
-                    initialRegion={getInitialRegion(form)}
-                    onPress={event => { void applyCoordinate(event.nativeEvent.coordinate.latitude, event.nativeEvent.coordinate.longitude); }}
-                    showsUserLocation
-                    showsMyLocationButton={false}
-                  >
-                    {form.latitude && form.longitude ? (
-                      <Marker coordinate={{ latitude: Number(form.latitude), longitude: Number(form.longitude) }} />
-                    ) : null}
-                  </MapView>
-                )}
+                <AddressLocationMap
+                  style={styles.map}
+                  initialRegion={getInitialRegion(form)}
+                  coordinate={form.latitude && form.longitude ? { latitude: Number(form.latitude), longitude: Number(form.longitude) } : undefined}
+                  onCoordinateChange={coordinate => { void applyCoordinate(coordinate.latitude, coordinate.longitude); }}
+                />
                 <TouchableOpacity style={styles.currentLocation} onPress={() => { void locateCurrentPosition(); }} disabled={locating} activeOpacity={0.8}>
                   {locating ? <ActivityIndicator size="small" color={C.primary} /> : <Crosshair size={17} color={C.primary} strokeWidth={2.2} />}
                   <Text style={styles.currentLocationText}>{locating ? 'Locating…' : 'Use current location'}</Text>
@@ -224,7 +215,7 @@ export default function AddressesScreen() {
   );
 }
 
-function getInitialRegion(form: { latitude: string; longitude: string }): Region {
+function getInitialRegion(form: { latitude: string; longitude: string }) {
   const latitude = Number(form.latitude);
   const longitude = Number(form.longitude);
   return {
@@ -302,7 +293,6 @@ const styles = StyleSheet.create({
   mapButtonHint: { flex: 1, color: C.sub, fontSize: 9.5, textAlign: 'right' },
   mapWrap: { height: 220, borderRadius: 12, overflow: 'hidden', marginBottom: 12, backgroundColor: C.blueSoft, position: 'relative' },
   map: { flex: 1 },
-  mapUnavailable: { flex: 1, textAlign: 'center', textAlignVertical: 'center', color: C.sub, paddingHorizontal: 25, fontSize: 12, fontWeight: '600' },
   currentLocation: { position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 5, elevation: 3 },
   currentLocationText: { color: C.primary, fontSize: 11, fontWeight: '800' },
   formError: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 3 },

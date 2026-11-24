@@ -1,5 +1,5 @@
 import { byId, COUPONS } from '@/data/catalog';
-import type { AuthCustomer, AuthUser, Gender } from '@/services/auth';
+import type { AuthCustomer, AuthUser, SignupDetails } from '@/services/auth';
 import { signIn as apiSignIn, signUp as apiSignUp, clearStoredSession, readOnboarded, readStoredSession, saveOnboarded, saveSession } from '@/services/auth';
 import type { AddressInput, ServerAddress } from '@/services/commerce';
 import { addServerAddress, getAddresses, updateServerAddress } from '@/services/commerce';
@@ -58,7 +58,7 @@ type StoreValue = {
   notifications: AppNotification[];
   completeOnboarding: () => void;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (details: { email: string; password: string; name: string; gender: Gender; phone: string; dateOfBirth?: string }) => Promise<void>;
+  signUp: (details: SignupDetails) => Promise<void>;
   logout: () => void;
   addToCart: (productId: string) => void;
   setQty: (productId: string, qty: number) => void;
@@ -211,7 +211,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await establishSession(await apiSignIn(email, password));
   };
 
-  const signUp = async (details: { email: string; password: string; name: string; gender: Gender; phone: string; dateOfBirth?: string }) => {
+  const signUp = async (details: SignupDetails) => {
     await establishSession(await apiSignUp(details));
   };
 

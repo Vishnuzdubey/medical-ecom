@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-export const API_BASE_URL = 'https://zeptogkp.vercel.app/api/v1';
+export const API_BASE_URL = 'https://ecom.manavsewa.tech/api/v1';
 
 export type Gender = 'MALE' | 'FEMALE';
 
@@ -47,7 +47,8 @@ export interface SignupDetails {
   name: string;
   gender: Gender;
   phone: string;
-  dateOfBirth?: string;
+  profileimage: string;
+  shopname?: string;
 }
 
 const SESSION_KEY = 'manavSewa.auth.session';
@@ -95,7 +96,7 @@ async function requestAuth(path: string, body: object): Promise<AuthSession> {
     error?: string;
   } | null;
 
-  if (!response.ok || !result?.success || !result.token || !result.user) {
+  if (!response.ok || result?.success === false || !result?.token || !result.user) {
     throw new Error(result?.message || result?.error || 'Authentication failed. Please try again.');
   }
 
