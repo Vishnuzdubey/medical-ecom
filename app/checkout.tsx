@@ -1,6 +1,6 @@
 import C from '@/constants/colors';
 import { byId } from '@/data/catalog';
-import { checkoutServerCart, getServerCart } from '@/services/commerce';
+import { checkoutServerCart, getServerCart, MINIMUM_CART_SUBTOTAL } from '@/services/commerce';
 import { useStore } from '@/store/StoreContext';
 import type { PaymentMethod } from '@/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -39,6 +39,8 @@ export default function CheckoutScreen() {
   });
   const serverCart = serverCartQuery.data;
   const useServerCart = (serverCart?.items.length ?? 0) > 0;
+  const cartSubtotal = useServerCart ? serverCart!.subtotal : totals.subtotal;
+  const minimumOrderAmountRemaining = Math.max(0, MINIMUM_CART_SUBTOTAL - cartSubtotal);
   const itemTotal = useServerCart ? serverCart!.subtotal : totals.mrpTotal;
   const discount = useServerCart ? serverCart!.discount : totals.mrpTotal - totals.subtotal + totals.couponDiscount;
   const deliveryFee = useServerCart ? serverCart!.shippingCharge : totals.deliveryFee;
@@ -57,6 +59,10 @@ export default function CheckoutScreen() {
     if (serverCartQuery.isError) { setCheckoutError(serverCartQuery.error.message); return; }
     if (serverCartQuery.isLoading) return;
     if (!serverCart?.items.length) { setCheckoutError('Your online cart is empty. Add items before checking out.'); return; }
+    if (minimumOrderAmountRemaining > 0) {
+      setCheckoutError(`Minimum order value is ₹${MINIMUM_CART_SUBTOTAL.toLocaleString('en-IN')}. Add ₹${minimumOrderAmountRemaining.toLocaleString('en-IN')} more to continue.`);
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     setSubmitting(true);
     setCheckoutError('');
@@ -190,8 +196,8 @@ export default function CheckoutScreen() {
           <Text style={styles.stickyTotal}>₹{amountToPay.toLocaleString('en-IN')}</Text>
           <Text style={styles.stickySub}>{method === 'cod' ? 'Pay on delivery' : 'Secure payment'}</Text>
         </View>
-        <TouchableOpacity style={[styles.payBtn, (submitting || serverCartQuery.isLoading || !!serverCartQuery.error) && styles.payBtnDisabled]} activeOpacity={0.85} disabled={submitting || serverCartQuery.isLoading || !!serverCartQuery.error} onPress={() => { void onPlaceOrder(); }}>
-          {submitting ? <ActivityIndicator color="#fff" size="small" /> :           <Text style={styles.payBtnText}>{!token ? 'Sign In to Checkout' : method === 'cod' ? 'Place Order' : 'Pay Now'}</Text>}
+        <TouchableOpacity style={[styles.payBtn, (submitting || serverCartQuery.isLoading || !!serverCartQuery.error || minimumOrderAmountRemaining > 0) && styles.payBtnDisabled]} activeOpacity={0.85} disabled={submitting || serverCartQuery.isLoading || !!serverCartQuery.error || minimumOrderAmountRemaining > 0} onPress={() => { void onPlaceOrder(); }}>
+          {submitting ? <ActivityIndicator color="#fff" size="small" /> :           <Text style={styles.payBtnText}>{minimumOrderAmountRemaining > 0 ? `Add ₹${minimumOrderAmountRemaining.toLocaleString('en-IN')} more` : !token ? 'Sign In to Checkout' : method === 'cod' ? 'Place Order' : 'Pay Now'}</Text>}
         </TouchableOpacity>
       </View>
     </View>

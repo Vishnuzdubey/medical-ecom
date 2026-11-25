@@ -1,6 +1,8 @@
 import { API_BASE_URL } from '@/services/auth';
 import type { InventoryItem, InventoryVariant } from '@/services/inventory';
 
+export const MINIMUM_CART_SUBTOTAL = 1000;
+
 export interface AddressInput {
   city: string;
   state: string;
@@ -25,10 +27,16 @@ export interface ServerAddress {
 export interface ServerCartItem {
   id?: string;
   itemId?: string;
+  productId?: string;
   variantId?: string;
   quantity?: number;
   imageUrl?: string | null;
-  item?: Partial<InventoryItem> | null;
+  productName?: string;
+  itemName?: string;
+  title?: string;
+  name?: string;
+  item?: (Partial<InventoryItem> & { name?: string }) | null;
+  product?: (Partial<InventoryItem> & { name?: string }) | null;
   variant?: Partial<InventoryVariant> | null;
 }
 

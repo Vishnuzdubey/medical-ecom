@@ -28,7 +28,6 @@ export interface InventoryVariant {
   averageRating: number | null;
   totalReviews: number;
   isAddedToCart: boolean;
-  isAddedToWishlist: boolean;
 }
 
 export interface InventoryItem {

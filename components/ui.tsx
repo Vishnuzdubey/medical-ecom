@@ -77,11 +77,11 @@ export function Stepper({ qty, onInc, onDec, small }: { qty: number; onInc: () =
   return (
     <View style={[styles.stepper, small && { height: 30, borderRadius: 9 }]}>
       <TouchableOpacity onPress={onDec} style={styles.stepBtn} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} activeOpacity={0.6}>
-        <Minus size={small ? 13 : 15} color={C.primary} strokeWidth={2.6} />
+        <Minus size={small ? 13 : 15} color="#fff" strokeWidth={2.6} />
       </TouchableOpacity>
       <Text style={[styles.stepQty, small && { fontSize: 12 }]}>{qty}</Text>
       <TouchableOpacity onPress={onInc} style={styles.stepBtn} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} activeOpacity={0.6}>
-        <Plus size={small ? 13 : 15} color={C.primary} strokeWidth={2.6} />
+        <Plus size={small ? 13 : 15} color="#fff" strokeWidth={2.6} />
       </TouchableOpacity>
     </View>
   );

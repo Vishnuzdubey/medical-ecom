@@ -24,7 +24,6 @@ export default function RootLayout() {
           <Stack.Screen name="payment" />
           <Stack.Screen name="order-success" />
           <Stack.Screen name="order-tracking" />
-          <Stack.Screen name="wishlist" />
           <Stack.Screen name="offers" />
           <Stack.Screen name="addresses" />
           <Stack.Screen name="notifications" />

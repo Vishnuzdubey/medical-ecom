@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 export default function AddressLocationMap({ style }: AddressLocationMapProps) {
   return (
     <View style={[style, styles.fallback]}>
-      <Text style={styles.message}>Map selection is available in the Android and iOS app. You can enter coordinates or use your current location.</Text>
+      <Text style={styles.message}>Map selection is available in the Android and iOS app. Enter coordinates manually on web.</Text>
     </View>
   );
 }

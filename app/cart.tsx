@@ -3,7 +3,8 @@ import { EmptyState, Stepper } from '@/components/ui';
 import C from '@/constants/colors';
 import { byId } from '@/data/catalog';
 import type { ServerCartItem } from '@/services/commerce';
-import { clearServerCart, deleteServerCartItem, getServerCart, updateServerCartItem } from '@/services/commerce';
+import { clearServerCart, deleteServerCartItem, getServerCart, MINIMUM_CART_SUBTOTAL, updateServerCartItem } from '@/services/commerce';
+import { getInventoryItem } from '@/services/inventory';
 import { useStore } from '@/store/StoreContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
@@ -36,6 +37,8 @@ export default function CartScreen() {
   const discount = showServerCart ? serverCart?.discount ?? 0 : totals.mrpTotal - totals.subtotal + totals.couponDiscount;
   const mrpTotal = showServerCart ? subtotal + discount : totals.mrpTotal;
   const savings = showServerCart ? discount : totals.savings;
+  const amountToMinimum = Math.max(0, MINIMUM_CART_SUBTOTAL - subtotal);
+  const meetsMinimumOrder = amountToMinimum === 0;
 
   const changeServerQuantity = async (variantId: string, quantity: number) => {
     if (!token) return;
@@ -130,6 +133,13 @@ export default function CartScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+        {!meetsMinimumOrder ? (
+          <View style={styles.minimumOrderNotice}>
+            <Text style={styles.minimumOrderText}>
+              Add ₹{amountToMinimum.toLocaleString('en-IN')} more to meet the ₹{MINIMUM_CART_SUBTOTAL.toLocaleString('en-IN')} minimum order.
+            </Text>
+          </View>
+        ) : null}
         {/* Free delivery progress */}
         {!showServerCart && freeDelGap > 0 && (
           <View style={styles.freeDel}>
@@ -149,6 +159,7 @@ export default function CartScreen() {
             <ServerCartRow
               key={item.id ?? `${item.itemId ?? 'item'}-${item.variantId ?? idx}`}
               item={item}
+              token={token}
               last={idx === serverItems.length - 1}
               busy={pendingVariantId === (item.variantId ?? item.variant?.id)}
               onIncrement={() => { const variantId = item.variantId ?? item.variant?.id; if (variantId) void changeServerQuantity(variantId, (item.quantity ?? 1) + 1); }}
@@ -225,35 +236,50 @@ export default function CartScreen() {
           <Text style={styles.stickyTotal}>₹{total.toLocaleString('en-IN')}</Text>
           <Text style={styles.stickySub}>{itemCount} item{itemCount !== 1 ? 's' : ''} · incl. all taxes</Text>
         </View>
-        <TouchableOpacity style={styles.checkoutBtn} activeOpacity={0.85} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); router.push('/checkout' as never); }}>
-          <Text style={styles.checkoutText}>Proceed to Checkout</Text>
+        <TouchableOpacity
+          style={[styles.checkoutBtn, !meetsMinimumOrder && styles.checkoutBtnDisabled]}
+          activeOpacity={0.85}
+          disabled={!meetsMinimumOrder}
+          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); router.push('/checkout' as never); }}
+        >
+          <Text style={styles.checkoutText}>{meetsMinimumOrder ? 'Proceed to Checkout' : `Add ₹${amountToMinimum.toLocaleString('en-IN')} more`}</Text>
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
-function ServerCartRow({ item, last, busy, onIncrement, onDecrement, onRemove }: {
+function ServerCartRow({ item, token, last, busy, onIncrement, onDecrement, onRemove }: {
   item: ServerCartItem;
+  token: string | null;
   last: boolean;
   busy: boolean;
   onIncrement: () => void;
   onDecrement: () => void;
   onRemove: () => void;
 }) {
-  const product = item.item;
+  const productName = item.productName || item.itemName || item.item?.title || item.item?.name || item.product?.title || item.product?.name || item.title || item.name;
+  const productId = item.itemId ?? item.productId ?? item.item?.id ?? item.product?.id;
+  const productQuery = useQuery({
+    queryKey: ['inventory', 'item', productId],
+    queryFn: () => getInventoryItem(productId!, token!),
+    enabled: !productName && !!productId && !!token,
+    staleTime: 5 * 60 * 1000,
+  });
+  const product = item.item ?? item.product ?? productQuery.data;
   const variant = item.variant ?? product?.defaultVariant;
   const image = item.imageUrl || product?.featuredImage || product?.images?.[0] || variant?.images?.[0];
   const quantity = item.quantity ?? 1;
   const price = Number(variant?.sellingPrice ?? 0) || 0;
   const mrp = Number(variant?.mrp ?? 0) || 0;
+  const title = productName || productQuery.data?.title || (productQuery.isLoading ? 'Loading product…' : 'Product name unavailable');
   return (
     <View style={[styles.itemRow, !last && styles.itemBorder]}>
       <View style={styles.serverThumb}>
         {image ? <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="contain" accessibilityLabel={product?.title ?? 'Cart product'} /> : <ShoppingCart size={20} color={C.primary} />}
       </View>
       <View style={{ flex: 1, marginLeft: 11 }}>
-        <Text style={styles.itemName} numberOfLines={2}>{product?.title ?? 'Product'}</Text>
+        <Text style={styles.itemName} numberOfLines={2}>{title}</Text>
         <Text style={styles.itemSize}>{variant?.name ?? 'Selected variant'} · Qty {quantity}</Text>
         {price > 0 ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
           <Text style={styles.itemPrice}>₹{price.toLocaleString('en-IN')}</Text>
@@ -292,6 +318,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 19, fontWeight: '900', color: C.ink, letterSpacing: -0.3 },
   sub: { fontSize: 11.5, color: C.sub, marginTop: 1 },
   freeDel: { backgroundColor: C.primarySoft, borderRadius: 14, padding: 13, marginBottom: 14 },
+  minimumOrderNotice: { backgroundColor: C.accentSoft, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12 },
+  minimumOrderText: { color: C.accent, fontSize: 12, fontWeight: '700', textAlign: 'center' },
   freeDelText: { fontSize: 12.5, color: C.primary, fontWeight: '600', textAlign: 'center' },
   freeDelBold: { fontWeight: '900' },
   freeDelBar: { height: 5, borderRadius: 3, backgroundColor: 'rgba(11,122,67,0.15)', marginTop: 9, overflow: 'hidden' },
@@ -338,6 +366,7 @@ const styles = StyleSheet.create({
     flex: 1, backgroundColor: C.primary, borderRadius: 15, paddingVertical: 15, alignItems: 'center',
     shadowColor: C.primary, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.28, shadowRadius: 12, elevation: 6,
   },
+  checkoutBtnDisabled: { backgroundColor: C.faint, shadowOpacity: 0, elevation: 0 },
   clearButton: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: C.dangerSoft, borderRadius: 8 },
   clearText: { color: C.danger, fontSize: 11, fontWeight: '800' },
   mutationError: { backgroundColor: C.dangerSoft, borderRadius: 8, padding: 10, marginBottom: 10 },

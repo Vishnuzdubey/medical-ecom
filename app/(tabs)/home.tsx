@@ -15,7 +15,6 @@ import {
   BadgePercent,
   ChevronDown,
   Clock,
-  Heart,
   MapPin,
   Package,
   RotateCcw,
@@ -39,7 +38,7 @@ const TRUST = [
 ];
 
 export default function HomeScreen() {
-  const { location, totals, token, user, wishlist, recentlyViewed } = useStore();
+  const { location, totals, token, user, recentlyViewed } = useStore();
   const insets = useSafeAreaInsets();
   const [slide, setSlide] = useState(0);
   const carRef = useRef<ScrollView>(null);
@@ -105,7 +104,7 @@ export default function HomeScreen() {
       <StatusBar style="dark" />
 
       <View style={styles.topArea}>
-        {/* Header: location + wishlist + cart */}
+        {/* Header: location + cart */}
         <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
           <LogoMark size={42} radius={14} />
           <TouchableOpacity style={styles.locPill} onPress={() => router.push('/addresses' as never)} activeOpacity={0.7}>
@@ -117,10 +116,6 @@ export default function HomeScreen() {
                 <ChevronDown size={13} color={C.ink} strokeWidth={2.6} />
               </View>
             </View>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/wishlist' as never)} activeOpacity={0.7}>
-            <Heart size={20} color={wishlist.length ? C.danger : C.ink} fill={wishlist.length ? C.danger : 'transparent'} strokeWidth={2} />
-            {wishlist.length > 0 && <Badge n={wishlist.length} tint={C.danger} />}
           </TouchableOpacity>
           <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/cart' as never)} activeOpacity={0.7}>
             <ShoppingCart size={20} color={C.ink} strokeWidth={2.1} />

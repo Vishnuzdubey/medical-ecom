@@ -10,7 +10,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const HIDDEN_ROUTES = new Set(['index', 'onboarding', 'login', 'cart', 'checkout', 'payment', 'order-success']);
+const HIDDEN_ROUTES = new Set(['index', 'onboarding', 'login', 'cart', 'checkout', 'payment', 'order-success', 'addresses']);
 
 export default function FloatingCartBar() {
   const { token, user, cart, totals } = useStore();

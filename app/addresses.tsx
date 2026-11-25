@@ -1,11 +1,10 @@
 import C from '@/constants/colors';
-import AddressLocationMap from '@/components/AddressLocationMap';
 import { useStore } from '@/store/StoreContext';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
 import { AlertCircle, ArrowLeft, Check, Compass, Crosshair, MapPin, Plus, RefreshCw, X } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export default function AddressesScreen() {
@@ -13,43 +12,52 @@ export default function AddressesScreen() {
   const insets = useSafeAreaInsets();
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [mapOpen, setMapOpen] = useState(false);
-  const [locating, setLocating] = useState(false);
+  const [resolvingLocation, setResolvingLocation] = useState(false);
+  const locationRequest = useRef(0);
   const [form, setForm] = useState({ city: '', state: '', pincode: '', flatnumber: '', latitude: '', longitude: '' });
   const [error, setError] = useState('');
 
-  const applyCoordinate = async (latitude: number, longitude: number) => {
-    setForm(current => ({ ...current, latitude: latitude.toFixed(6), longitude: longitude.toFixed(6) }));
-    try {
-      const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
-      if (place) {
-        setForm(current => ({
-          ...current,
-          city: current.city || place.city || place.subregion || '',
-          state: current.state || place.region || '',
-          pincode: current.pincode || place.postalCode || '',
-        }));
-      }
-    } catch {
-      // Coordinates remain usable even when reverse geocoding is unavailable.
-    }
-  };
-
   const locateCurrentPosition = async () => {
-    setLocating(true);
+    const requestId = ++locationRequest.current;
     setError('');
+    setResolvingLocation(true);
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== Location.PermissionStatus.GRANTED) {
-        setError('Location permission is needed to use your current position.');
+        setError('Allow location access to auto-fill your address.');
         return;
       }
+
       const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      await applyCoordinate(current.coords.latitude, current.coords.longitude);
+      const { latitude, longitude } = current.coords;
+      setForm(formState => ({
+        ...formState,
+        latitude: latitude.toFixed(6),
+        longitude: longitude.toFixed(6),
+        city: '',
+        state: '',
+        pincode: '',
+      }));
+
+      const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
+      if (requestId !== locationRequest.current) return;
+      if (!place) {
+        setError('Could not find an address for your current location. Enter the city, state, and pincode manually.');
+        return;
+      }
+      setForm(formState => ({
+        ...formState,
+        city: place.city || place.subregion || place.district || '',
+        state: place.region || '',
+        pincode: place.postalCode || '',
+      }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to get your current location.');
+      if (requestId !== locationRequest.current) return;
+      setError(cause instanceof Error
+        ? `Could not get your current location: ${cause.message}`
+        : 'Could not get your current location. Please try again or enter the address manually.');
     } finally {
-      setLocating(false);
+      if (requestId === locationRequest.current) setResolvingLocation(false);
     }
   };
 
@@ -167,23 +175,25 @@ export default function AddressesScreen() {
                 <Text style={styles.coordinateHint}>Used to check service availability</Text>
               </View>
             </View>
-            <TouchableOpacity style={styles.mapButton} onPress={() => setMapOpen(open => !open)} activeOpacity={0.8}>
-              <MapPin size={16} color={C.primary} strokeWidth={2.2} />
-              <Text style={styles.mapButtonText}>{mapOpen ? 'Close map' : 'Choose location on map'}</Text>
-              <Text style={styles.mapButtonHint}>{mapOpen ? 'Tap anywhere to move the pin' : 'Auto-fill coordinates and address'}</Text>
+            <TouchableOpacity
+              style={styles.locationButton}
+              onPress={() => { void locateCurrentPosition(); }}
+              disabled={resolvingLocation}
+              activeOpacity={0.8}
+            >
+              <View style={styles.locationIcon}>
+                {resolvingLocation
+                  ? <ActivityIndicator size="small" color={C.primary} />
+                  : <Crosshair size={17} color={C.primary} strokeWidth={2.2} />}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.locationButtonText}>{resolvingLocation ? 'Getting current location…' : 'Use current location'}</Text>
+                <Text style={styles.locationButtonHint}>Auto-fill city, state, pincode and coordinates</Text>
+              </View>
             </TouchableOpacity>
-            {mapOpen ? (
-              <View style={styles.mapWrap}>
-                <AddressLocationMap
-                  style={styles.map}
-                  initialRegion={getInitialRegion(form)}
-                  coordinate={form.latitude && form.longitude ? { latitude: Number(form.latitude), longitude: Number(form.longitude) } : undefined}
-                  onCoordinateChange={coordinate => { void applyCoordinate(coordinate.latitude, coordinate.longitude); }}
-                />
-                <TouchableOpacity style={styles.currentLocation} onPress={() => { void locateCurrentPosition(); }} disabled={locating} activeOpacity={0.8}>
-                  {locating ? <ActivityIndicator size="small" color={C.primary} /> : <Crosshair size={17} color={C.primary} strokeWidth={2.2} />}
-                  <Text style={styles.currentLocationText}>{locating ? 'Locating…' : 'Use current location'}</Text>
-                </TouchableOpacity>
+            {resolvingLocation ? (
+              <View style={styles.locationStatus}>
+                <Text style={styles.locationStatusText}>Reading your GPS coordinates and finding the address…</Text>
               </View>
             ) : null}
             <View style={styles.fieldRow}>
@@ -213,17 +223,6 @@ export default function AddressesScreen() {
       </ScrollView>
     </View>
   );
-}
-
-function getInitialRegion(form: { latitude: string; longitude: string }) {
-  const latitude = Number(form.latitude);
-  const longitude = Number(form.longitude);
-  return {
-    latitude: Number.isFinite(latitude) && latitude ? latitude : 20.5937,
-    longitude: Number.isFinite(longitude) && longitude ? longitude : 78.9629,
-    latitudeDelta: 0.08,
-    longitudeDelta: 0.08,
-  };
 }
 
 function Field({ label, placeholder, value, onChange, keyboard, autoCapitalize = 'none' }: {
@@ -288,13 +287,12 @@ const styles = StyleSheet.create({
   coordinateIcon: { width: 30, height: 30, borderRadius: 8, backgroundColor: C.blueSoft, alignItems: 'center', justifyContent: 'center' },
   coordinateTitle: { color: C.ink, fontSize: 11.5, fontWeight: '800' },
   coordinateHint: { color: C.sub, fontSize: 10, marginTop: 2 },
-  mapButton: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.primarySoft, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 10, marginBottom: 10 },
-  mapButtonText: { color: C.primary, fontSize: 12, fontWeight: '800' },
-  mapButtonHint: { flex: 1, color: C.sub, fontSize: 9.5, textAlign: 'right' },
-  mapWrap: { height: 220, borderRadius: 12, overflow: 'hidden', marginBottom: 12, backgroundColor: C.blueSoft, position: 'relative' },
-  map: { flex: 1 },
-  currentLocation: { position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 5, elevation: 3 },
-  currentLocationText: { color: C.primary, fontSize: 11, fontWeight: '800' },
+  locationButton: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.primarySoft, borderRadius: 10, padding: 11, marginBottom: 10 },
+  locationIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  locationButtonText: { color: C.primary, fontSize: 12, fontWeight: '800' },
+  locationButtonHint: { color: C.sub, fontSize: 10, marginTop: 3 },
+  locationStatus: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  locationStatusText: { color: C.sub, fontSize: 10.5, fontWeight: '600' },
   formError: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 3 },
   saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: C.primary, borderRadius: 9, minHeight: 48, marginTop: 10 },
   buttonBusy: { opacity: 0.7 },

@@ -3,8 +3,6 @@ import type { AuthCustomer, AuthUser, SignupDetails } from '@/services/auth';
 import { signIn as apiSignIn, signUp as apiSignUp, clearStoredSession, readOnboarded, readStoredSession, saveOnboarded, saveSession } from '@/services/auth';
 import type { AddressInput, ServerAddress } from '@/services/commerce';
 import { addServerAddress, getAddresses, updateServerAddress } from '@/services/commerce';
-import { addWishlistItem, getWishlist, moveWishlistItemToCart, removeWishlistItem } from '@/services/wishlist';
-import type { ServerWishlistItem } from '@/services/wishlist';
 import type { Address, AppNotification, CartItem, Order, OrderStatus, PaymentMethod } from '@/types';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
@@ -51,8 +49,6 @@ type StoreValue = {
   addressesLoading: boolean;
   addressesError: string | null;
   selectedAddressId: string | null;
-  wishlist: string[];
-  wishlistItems: ServerWishlistItem[];
   recentlyViewed: string[];
   orders: Order[];
   notifications: AppNotification[];
@@ -62,8 +58,6 @@ type StoreValue = {
   logout: () => void;
   addToCart: (productId: string) => void;
   setQty: (productId: string, qty: number) => void;
-  toggleWishlist: (productId: string, variantId?: string) => Promise<void>;
-  moveWishlistToCart: (productId: string, variantId: string) => Promise<void>;
   viewProduct: (productId: string) => void;
   applyCoupon: (code: string | null) => boolean;
   selectAddress: (id: string) => void;
@@ -88,8 +82,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [addressesLoading, setAddressesLoading] = useState(false);
   const [addressesError, setAddressesError] = useState<string | null>(null);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
-  const [wishlist, setWishlist] = useState<string[]>([]);
-  const [wishlistItems, setWishlistItems] = useState<ServerWishlistItem[]>([]);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -143,22 +135,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .finally(() => { if (active) setAddressesLoading(false); });
     return () => { active = false; };
   }, [hydrated, token, user]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    if (!token) {
-      setWishlistItems([]);
-      return;
-    }
-    getWishlist(token)
-      .then(items => {
-        setWishlistItems(items);
-        setWishlist([...new Set(items.map(item => item.productId ?? item.item?.id).filter((id): id is string => Boolean(id)))]);
-      })
-      .catch(() => {
-        setWishlistItems([]);
-      });
-  }, [hydrated, token]);
 
   const totals = useMemo(() => {
     let itemCount = 0;
@@ -259,35 +235,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value: StoreValue = {
     hydrated, onboarded, user, customer, token,
     location: addresses.find(a => a.id === selectedAddressId)?.area ?? 'Select location',
-    cart, totals, couponCode, addresses, addressesLoading, addressesError, selectedAddressId, wishlist, wishlistItems, recentlyViewed, orders, notifications,
+    cart, totals, couponCode, addresses, addressesLoading, addressesError, selectedAddressId, recentlyViewed, orders, notifications,
     completeOnboarding: () => { setOnboarded(true); void saveOnboarded(true); },
     signIn, signUp, logout,
     addToCart, setQty,
-    toggleWishlist: async (productId, variantId) => {
-      if (!token || !variantId) {
-        setWishlist(items => items.includes(productId) ? items.filter(id => id !== productId) : [...items, productId]);
-        return;
-      }
-      const existing = wishlistItems.find(item =>
-        (item.productId ?? item.item?.id) === productId
-        && (item.variantId ?? item.variant?.id) === variantId,
-      );
-      if (existing) {
-        await removeWishlistItem(token, existing.id, productId, variantId);
-      } else {
-        await addWishlistItem(token, productId, variantId);
-      }
-      const updated = await getWishlist(token);
-      setWishlistItems(updated);
-      setWishlist([...new Set(updated.map(item => item.productId ?? item.item?.id).filter((id): id is string => Boolean(id)))]);
-    },
-    moveWishlistToCart: async (productId: string, variantId: string) => {
-      if (!token) throw new Error('Sign in to move wishlist items to your cart.');
-      await moveWishlistItemToCart(token, productId, variantId);
-      const updated = await getWishlist(token);
-      setWishlistItems(updated);
-      setWishlist([...new Set(updated.map(item => item.productId ?? item.item?.id).filter((id): id is string => Boolean(id)))]);
-    },
     viewProduct: productId => setRecentlyViewed(items => [productId, ...items.filter(id => id !== productId)].slice(0, 10)),
     applyCoupon: code => { if (!code) { setCouponCode(''); return true; } const valid = COUPONS.some(c => c.code === code.toUpperCase()); if (valid) setCouponCode(code.toUpperCase()); return valid; },
     selectAddress: id => setSelectedAddressId(id),

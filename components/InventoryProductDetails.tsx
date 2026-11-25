@@ -7,7 +7,7 @@ import { useStore } from '@/store/StoreContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
-import { ArrowLeft, Check, Heart, Package, Share2, ShoppingCart } from 'lucide-react-native';
+import { ArrowLeft, Check, Package, Share2, ShoppingCart } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { ActivityIndicator, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export default function InventoryProductDetails({ itemId }: { itemId: string }) {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { token, user, toggleWishlist, wishlist } = useStore();
+  const { token, user } = useStore();
   const [variantId, setVariantId] = useState<string | null>(null);
   const [imageIndex, setImageIndex] = useState(0);
   const [adding, setAdding] = useState(false);
@@ -31,7 +31,6 @@ export default function InventoryProductDetails({ itemId }: { itemId: string }) 
     ?? variants.find(variant => variant.isDefault)
     ?? variants[0];
   const images = item ? [...new Set([item.featuredImage, ...item.images].filter((image): image is string => !!image))] : [];
-  const wished = wishlist.includes(itemId);
 
   const addToCart = async () => {
     if (!token) {
@@ -98,9 +97,6 @@ export default function InventoryProductDetails({ itemId }: { itemId: string }) 
           <View style={styles.actions}>
             <TouchableOpacity style={styles.circle} onPress={() => { void Share.share({ message: `Check out ${item.title} on Manav Sewa Ecart` }); }} activeOpacity={0.7}>
               <Share2 size={18} color={C.ink} strokeWidth={2.1} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.circle} onPress={() => { void toggleWishlist(item.id, selectedVariant?.id); }} activeOpacity={0.7}>
-              <Heart size={18} color={wished ? C.danger : C.ink} fill={wished ? C.danger : 'transparent'} strokeWidth={2.1} />
             </TouchableOpacity>
           </View>
         </View>
