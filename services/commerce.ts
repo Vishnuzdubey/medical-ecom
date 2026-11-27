@@ -55,6 +55,10 @@ export interface ServerCart {
   itemCount: number;
 }
 
+export function getServerCartItemCount(cart: Pick<ServerCart, 'items'> | null | undefined): number {
+  return cart?.items.reduce((count, item) => count + Math.max(0, Number(item.quantity ?? 1) || 0), 0) ?? 0;
+}
+
 export interface OrderSummaryVariant {
   id?: string;
   name?: string;

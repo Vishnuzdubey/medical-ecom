@@ -3,7 +3,7 @@ import { EmptyState, Stepper } from '@/components/ui';
 import C from '@/constants/colors';
 import { byId } from '@/data/catalog';
 import type { ServerCartItem } from '@/services/commerce';
-import { clearServerCart, deleteServerCartItem, getServerCart, MINIMUM_CART_SUBTOTAL, updateServerCartItem } from '@/services/commerce';
+import { clearServerCart, deleteServerCartItem, getServerCart, getServerCartItemCount, MINIMUM_CART_SUBTOTAL, updateServerCartItem } from '@/services/commerce';
 import { getInventoryItem } from '@/services/inventory';
 import { useStore } from '@/store/StoreContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -30,7 +30,7 @@ export default function CartScreen() {
   const serverCart = cartQuery.data;
   const serverItems = serverCart?.items ?? [];
   const showServerCart = serverItems.length > 0;
-  const itemCount = showServerCart ? serverCart?.itemCount ?? totals.itemCount : totals.itemCount;
+  const itemCount = showServerCart ? getServerCartItemCount(serverCart) : totals.itemCount;
   const subtotal = showServerCart ? serverCart?.subtotal ?? totals.subtotal : totals.subtotal;
   const total = showServerCart ? serverCart?.total ?? totals.total : totals.total;
   const deliveryFee = showServerCart ? serverCart?.shippingCharge ?? totals.deliveryFee : totals.deliveryFee;

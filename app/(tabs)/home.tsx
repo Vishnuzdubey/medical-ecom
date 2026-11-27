@@ -4,7 +4,7 @@ import { EmptyState, SectionHeader, Skeleton } from '@/components/ui';
 import C from '@/constants/colors';
 import { useLiveCatalog } from '@/hooks/useLiveCatalog';
 import type { LiveCategory, LiveProduct } from '@/services/catalog-view';
-import { getOrders } from '@/services/commerce';
+import { getOrders, getServerCart, getServerCartItemCount } from '@/services/commerce';
 import { useStore } from '@/store/StoreContext';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -49,6 +49,13 @@ export default function HomeScreen() {
     queryFn: () => getOrders(token!),
     enabled: !!token,
   });
+  const serverCartQuery = useQuery({
+    queryKey: ['inventory', 'cart', user?.id],
+    queryFn: () => getServerCart(token!),
+    enabled: !!token,
+    staleTime: 0,
+  });
+  const cartItemCount = token ? getServerCartItemCount(serverCartQuery.data) : totals.itemCount;
 
   const banners = useMemo(() => categories.filter(category => !!category.bannerUrl).slice(0, 5), [categories]);
 
@@ -119,7 +126,7 @@ export default function HomeScreen() {
           </TouchableOpacity>
           <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/cart' as never)} activeOpacity={0.7}>
             <ShoppingCart size={20} color={C.ink} strokeWidth={2.1} />
-            {totals.itemCount > 0 && <Badge n={totals.itemCount} tint={C.primary} />}
+            {cartItemCount > 0 && <Badge n={cartItemCount} tint={C.primary} />}
           </TouchableOpacity>
         </View>
 

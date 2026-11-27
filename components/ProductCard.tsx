@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Plus } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import C from '@/constants/colors';
 import type { Product } from '@/types';
@@ -34,26 +33,14 @@ export default function ProductCard({ product, width, style }: { product: Produc
       onPress={open}
       style={[styles.card, width != null && { width }, style]}
     >
-      <View style={styles.imageWrap}>
-        <IconTile
-          icon={product.icon} tint={product.tint} soft={product.soft}
-          size={132} radius={14} badge={discount > 0 ? `${discount}% OFF` : undefined} quick={product.quick}
-        />
-        <Text style={styles.imageSize} numberOfLines={1}>{product.size}</Text>
-        <View style={styles.imageControl}>
-          {inCart ? (
-            <Stepper small qty={inCart.qty} onInc={() => setQty(product.id, inCart.qty + 1)} onDec={() => setQty(product.id, inCart.qty - 1)} />
-          ) : (
-            <TouchableOpacity style={styles.imageAddBtn} onPress={onAdd} activeOpacity={0.75}>
-              <Plus size={14} color="#fff" strokeWidth={2.6} />
-              <Text style={styles.addText}>ADD</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
+      <IconTile
+        icon={product.icon} tint={product.tint} soft={product.soft}
+        size={132} radius={14} badge={discount > 0 ? `${discount}% OFF` : undefined} quick={product.quick}
+      />
 
       <Text style={styles.brand}>{product.brand.toUpperCase()}</Text>
       <Text style={styles.name} numberOfLines={2}>{product.name}</Text>
+      <Text style={styles.size}>{product.size}</Text>
       <View style={{ marginTop: 5 }}>
         <RatingChip rating={product.rating} reviews={product.reviews} />
       </View>
@@ -63,6 +50,13 @@ export default function ProductCard({ product, width, style }: { product: Produc
           <Text style={styles.price}>₹{product.price.toLocaleString('en-IN')}</Text>
           {discount > 0 ? <Text style={styles.mrp}>₹{product.mrp.toLocaleString('en-IN')}</Text> : null}
         </View>
+        {inCart ? (
+          <Stepper small qty={inCart.qty} onInc={() => setQty(product.id, inCart.qty + 1)} onDec={() => setQty(product.id, inCart.qty - 1)} />
+        ) : (
+          <TouchableOpacity style={styles.addBtn} onPress={onAdd} activeOpacity={0.75}>
+            <Text style={styles.addText}>ADD</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </TouchableOpacity>
   );
@@ -81,21 +75,12 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 2,
   },
-  imageWrap: { width: 132, height: 132, position: 'relative' },
-  imageSize: {
-    position: 'absolute', bottom: 5, left: 5, maxWidth: '48%',
-    color: C.ink, fontSize: 10, fontWeight: '800', backgroundColor: 'rgba(255,255,255,0.94)',
-    paddingHorizontal: 6, paddingVertical: 4, borderRadius: 6,
-  },
-  imageControl: { position: 'absolute', bottom: 3, right: 3 },
   brand: { fontSize: 9.5, fontWeight: '800', color: C.faint, letterSpacing: 0.7, marginTop: 9 },
   name: { fontSize: 13.5, fontWeight: '700', color: C.ink, lineHeight: 18, marginTop: 3, minHeight: 36 },
+  size: { fontSize: 11, color: C.sub, marginTop: 2 },
   bottomRow: { flexDirection: 'row', alignItems: 'center', marginTop: 7 },
   price: { fontSize: 15, fontWeight: '800', color: C.ink },
   mrp: { fontSize: 11, color: C.faint, textDecorationLine: 'line-through', fontWeight: '600', marginTop: 1 },
-  imageAddBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4,
-    minHeight: 30, backgroundColor: C.primary, borderRadius: 9, paddingHorizontal: 9,
-  },
-  addText: { color: '#fff', fontWeight: '800', fontSize: 11, letterSpacing: 0.4 },
+  addBtn: { backgroundColor: '#fff', borderWidth: 1.4, borderColor: C.primary, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6.5 },
+  addText: { color: C.primary, fontWeight: '800', fontSize: 12, letterSpacing: 0.6 },
 });
