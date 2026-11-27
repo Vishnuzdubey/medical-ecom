@@ -18,13 +18,12 @@ import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function AccountScreen() {
-  const { user, orders, wishlist, notifications, logout } = useStore();
+  const { user, orders, notifications, logout } = useStore();
   const insets = useSafeAreaInsets();
   const unread = notifications.filter(n => !n.read).length;
 
   const LINKS = [
     { icon: Package, label: 'My Orders', sub: 'Track & reorder', onPress: () => router.push('/(tabs)/orders' as never) },
-    // { icon: Heart, label: 'Wishlist', sub: `${wishlist.length} saved item${wishlist.length !== 1 ? 's' : ''}`, onPress: () => router.push('/wishlist' as never) },
     // { icon: BadgePercent, label: 'Offers', sub: 'Deals of the week', onPress: () => router.push('/offers' as never) },
     { icon: Ticket, label: 'Coupons', sub: 'Apply & save more', onPress: () => router.push('/coupons' as never) },
     { icon: MapPin, label: 'Addresses', sub: 'Delivery locations', onPress: () => router.push('/addresses' as never) },
@@ -67,10 +66,6 @@ export default function AccountScreen() {
             <Text style={styles.statLbl}>Orders</Text>
           </View>
           <View style={[styles.stat, styles.statMid]}>
-            <Text style={styles.statNum}>{wishlist.length}</Text>
-            <Text style={styles.statLbl}>Wishlist</Text>
-          </View>
-          <View style={styles.stat}>
             <Text style={styles.statNum}>₹{orders.reduce((s, o) => s + o.total, 0).toLocaleString('en-IN')}</Text>
             <Text style={styles.statLbl}>Total spent</Text>
           </View>
@@ -155,7 +150,7 @@ const styles = StyleSheet.create({
     shadowColor: '#1A1D1A', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2,
   },
   stat: { flex: 1, alignItems: 'center' },
-  statMid: { borderLeftWidth: 1, borderLeftColor: C.line, borderRightWidth: 1, borderRightColor: C.line },
+  statMid: { borderLeftWidth: 1, borderLeftColor: C.line },
   statNum: { fontSize: 16, fontWeight: '900', color: C.ink },
   statLbl: { fontSize: 10.5, color: C.sub, marginTop: 2, fontWeight: '700' },
   card: { backgroundColor: '#fff', borderRadius: 18, borderWidth: 1, borderColor: C.line, overflow: 'hidden', marginTop: 12 },

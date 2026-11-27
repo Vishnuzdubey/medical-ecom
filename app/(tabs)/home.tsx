@@ -4,7 +4,7 @@ import { EmptyState, SectionHeader, Skeleton } from '@/components/ui';
 import C from '@/constants/colors';
 import { useLiveCatalog } from '@/hooks/useLiveCatalog';
 import type { LiveCategory, LiveProduct } from '@/services/catalog-view';
-import { getOrders } from '@/services/commerce';
+import { getOrders, getServerCart, getServerCartItemCount } from '@/services/commerce';
 import { useStore } from '@/store/StoreContext';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -15,7 +15,6 @@ import {
   BadgePercent,
   ChevronDown,
   Clock,
-  Heart,
   MapPin,
   Package,
   RotateCcw,
@@ -39,7 +38,7 @@ const TRUST = [
 ];
 
 export default function HomeScreen() {
-  const { location, totals, token, user, wishlist, recentlyViewed } = useStore();
+  const { location, totals, token, user, recentlyViewed } = useStore();
   const insets = useSafeAreaInsets();
   const [slide, setSlide] = useState(0);
   const carRef = useRef<ScrollView>(null);
@@ -50,6 +49,13 @@ export default function HomeScreen() {
     queryFn: () => getOrders(token!),
     enabled: !!token,
   });
+  const serverCartQuery = useQuery({
+    queryKey: ['inventory', 'cart', user?.id],
+    queryFn: () => getServerCart(token!),
+    enabled: !!token,
+    staleTime: 0,
+  });
+  const cartItemCount = token ? getServerCartItemCount(serverCartQuery.data) : totals.itemCount;
 
   const banners = useMemo(() => categories.filter(category => !!category.bannerUrl).slice(0, 5), [categories]);
 
@@ -105,7 +111,7 @@ export default function HomeScreen() {
       <StatusBar style="dark" />
 
       <View style={styles.topArea}>
-        {/* Header: location + wishlist + cart */}
+        {/* Header: location + cart */}
         <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
           <LogoMark size={42} radius={14} />
           <TouchableOpacity style={styles.locPill} onPress={() => router.push('/addresses' as never)} activeOpacity={0.7}>
@@ -118,13 +124,9 @@ export default function HomeScreen() {
               </View>
             </View>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/wishlist' as never)} activeOpacity={0.7}>
-            <Heart size={20} color={wishlist.length ? C.danger : C.ink} fill={wishlist.length ? C.danger : 'transparent'} strokeWidth={2} />
-            {wishlist.length > 0 && <Badge n={wishlist.length} tint={C.danger} />}
-          </TouchableOpacity>
           <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/cart' as never)} activeOpacity={0.7}>
             <ShoppingCart size={20} color={C.ink} strokeWidth={2.1} />
-            {totals.itemCount > 0 && <Badge n={totals.itemCount} tint={C.primary} />}
+            {cartItemCount > 0 && <Badge n={cartItemCount} tint={C.primary} />}
           </TouchableOpacity>
         </View>
 

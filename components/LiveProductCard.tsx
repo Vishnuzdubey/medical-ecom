@@ -1,42 +1,48 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { Alert, View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Heart, Package, Star } from 'lucide-react-native';
+import { Package, Star } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import C from '@/constants/colors';
 import { useStore } from '@/store/StoreContext';
-import { addServerCartItem, deleteServerCartItem, getServerCart, updateServerCartItem } from '@/services/commerce';
+import { addServerCartItem, deleteServerCartItem, getServerCart, getServerCartItemCount, updateServerCartItem } from '@/services/commerce';
+import type { ServerCart, ServerCartItem } from '@/services/commerce';
 import type { LiveProduct } from '@/services/catalog-view';
 import { Stepper } from '@/components/ui';
 
 /**
  * Live product card backed by the inventory API — used on home, category,
- * search and wishlist screens.
+ * and search screens.
  */
 export default function LiveProductCard({ product, width }: { product: LiveProduct; width?: number }) {
-  const { token, user, wishlist, toggleWishlist, viewProduct } = useStore();
+  const { token, user, viewProduct } = useStore();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const variant = product.defaultVariant;
+  const cartQueryKey = ['inventory', 'cart', user?.id] as const;
 
   const cartQuery = useQuery({
-    queryKey: ['inventory', 'cart', user?.id],
+    queryKey: cartQueryKey,
     queryFn: () => getServerCart(token!),
     enabled: !!token,
-    staleTime: 30 * 1000,
+    staleTime: 0,
   });
-  const cartLine = cartQuery.data?.items?.find(item => item.variantId === variant?.id || item.itemId === product.id);
-  const quantity = cartLine?.quantity ?? 0;
-  const wished = wishlist.includes(product.id);
+  const matchesProduct = (item: ServerCartItem) => {
+    const itemVariantId = item.variantId ?? item.variant?.id;
+    if (variant && itemVariantId) return itemVariantId === variant.id;
+    return item.itemId === product.id || item.productId === product.id
+      || item.item?.id === product.id || item.product?.id === product.id;
+  };
+  const cartLine = cartQuery.data?.items?.find(matchesProduct);
+  const quantity = Number(cartLine?.quantity ?? 0) || 0;
+  const outOfStock = !variant || variant.stockQty <= 0;
 
   const open = () => {
     viewProduct(product.id);
     router.push(`/product/${product.id}` as never);
   };
-
-  const invalidateCart = () => queryClient.invalidateQueries({ queryKey: ['inventory', 'cart', user?.id] });
 
   const changeQuantity = async (next: number) => {
     if (!variant) return;
@@ -45,6 +51,27 @@ export default function LiveProductCard({ product, width }: { product: LiveProdu
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    await queryClient.cancelQueries({ queryKey: cartQueryKey });
+    const previousCart = queryClient.getQueryData<ServerCart>(cartQueryKey);
+    if (previousCart) {
+      const lineIndex = previousCart.items.findIndex(matchesProduct);
+      const nextItems = next <= 0
+        ? previousCart.items.filter(item => !matchesProduct(item))
+        : lineIndex >= 0
+          ? previousCart.items.map((item, index) => index === lineIndex ? { ...item, quantity: next } : item)
+          : [...previousCart.items, {
+            itemId: product.id,
+            variantId: variant.id,
+            quantity: next,
+            item: { id: product.id, title: product.title },
+            variant: { id: variant.id, name: variant.name },
+          } satisfies ServerCartItem];
+      queryClient.setQueryData<ServerCart>(cartQueryKey, {
+        ...previousCart,
+        items: nextItems,
+        itemCount: getServerCartItemCount({ items: nextItems }),
+      });
+    }
     setBusy(true);
     try {
       if (next <= 0) {
@@ -54,28 +81,17 @@ export default function LiveProductCard({ product, width }: { product: LiveProdu
       } else {
         await updateServerCartItem(token, variant.id, next);
       }
-      await invalidateCart();
-    } catch {
-      // Errors surface on the cart screen; keep the card interactive.
+    } catch (error) {
+      if (previousCart) queryClient.setQueryData(cartQueryKey, previousCart);
+      Alert.alert('Cart update failed', error instanceof Error ? error.message : 'Please try again.');
+      return;
     } finally {
       setBusy(false);
     }
+    await queryClient.invalidateQueries({ queryKey: cartQueryKey });
   };
 
-  const onAdd = () => {
-    if (!token) {
-      router.push('/login' as never);
-      return;
-    }
-    if (!variant) {
-      open();
-      return;
-    }
-    if (variant.stockQty <= 0) return;
-    void changeQuantity(quantity + 1);
-  };
-
-  const outOfStock = !variant || variant.stockQty <= 0;
+  const onAdd = () => { void changeQuantity(quantity + 1); };
 
   return (
     <TouchableOpacity activeOpacity={0.85} onPress={open} style={[styles.card, width != null && { width }]}>
@@ -91,15 +107,6 @@ export default function LiveProductCard({ product, width }: { product: LiveProdu
         {outOfStock ? (
           <View style={styles.soldOut}><Text style={styles.soldOutText}>Out of stock</Text></View>
         ) : null}
-        <TouchableOpacity
-          style={styles.heart}
-          onPress={() => { void toggleWishlist(product.id, variant?.id); }}
-          hitSlop={8}
-          activeOpacity={0.7}
-          accessibilityLabel={wished ? 'Remove from wishlist' : 'Add to wishlist'}
-        >
-          <Heart size={16} color={wished ? C.danger : C.ink} fill={wished ? C.danger : 'transparent'} strokeWidth={2.1} />
-        </TouchableOpacity>
       </View>
 
       <Text style={styles.brand} numberOfLines={1}>{product.brand.toUpperCase()}</Text>
@@ -119,17 +126,19 @@ export default function LiveProductCard({ product, width }: { product: LiveProdu
           <Text style={styles.price}>₹{product.price.toLocaleString('en-IN')}</Text>
           {product.mrp > product.price ? <Text style={styles.mrp}>₹{product.mrp.toLocaleString('en-IN')}</Text> : null}
         </View>
-        {busy ? (
+        {cartQuery.isLoading || (busy && !cartLine) ? (
           <ActivityIndicator size="small" color={C.primary} />
         ) : cartLine ? (
           <Stepper
             small
             qty={quantity}
+            disableDec={busy}
+            disableInc={busy}
             onInc={() => { void changeQuantity(quantity + 1); }}
             onDec={() => { void changeQuantity(quantity - 1); }}
           />
         ) : (
-          <TouchableOpacity style={[styles.addBtn, outOfStock && styles.addBtnDisabled]} onPress={onAdd} activeOpacity={0.75} disabled={outOfStock}>
+          <TouchableOpacity style={[styles.addBtn, outOfStock && styles.addBtnDisabled]} onPress={onAdd} activeOpacity={0.75} disabled={outOfStock || busy}>
             <Text style={[styles.addText, outOfStock && { color: C.faint }]}>{outOfStock ? 'SOLD' : 'ADD'}</Text>
           </TouchableOpacity>
         )}
@@ -148,7 +157,6 @@ const styles = StyleSheet.create({
     width: '100%', aspectRatio: 1, borderRadius: 14, backgroundColor: C.bg,
     overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
   },
-  heart: { position: 'absolute', top: 7, right: 7, width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center', justifyContent: 'center' },
   discountBadge: {
     position: 'absolute', top: 6, left: 6, backgroundColor: C.primary,
     paddingHorizontal: 7, paddingVertical: 3, borderRadius: 7,
@@ -171,10 +179,7 @@ const styles = StyleSheet.create({
   bottomRow: { flexDirection: 'row', alignItems: 'center', marginTop: 7 },
   price: { fontSize: 15, fontWeight: '800', color: C.ink },
   mrp: { fontSize: 11, color: C.faint, textDecorationLine: 'line-through', fontWeight: '600', marginTop: 1 },
-  addBtn: {
-    backgroundColor: '#fff', borderWidth: 1.4, borderColor: C.primary,
-    borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6.5,
-  },
+  addBtn: { backgroundColor: '#fff', borderWidth: 1.4, borderColor: C.primary, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6.5 },
   addBtnDisabled: { borderColor: C.line },
   addText: { color: C.primary, fontWeight: '800', fontSize: 12, letterSpacing: 0.6 },
 });

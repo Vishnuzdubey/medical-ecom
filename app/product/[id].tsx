@@ -12,7 +12,6 @@ import {
     ArrowLeft,
     BadgePercent,
     ChevronRight,
-    Heart,
     RotateCcw,
     Share2,
     ShieldCheck,
@@ -33,7 +32,7 @@ export default function ProductDetails() {
 
 function LocalProductDetails({ product }: { product: Product }) {
   const insets = useSafeAreaInsets();
-  const { cart, addToCart, setQty, wishlist, toggleWishlist, viewProduct } = useStore();
+  const { cart, addToCart, setQty, viewProduct } = useStore();
 
   useEffect(() => {
     if (product) viewProduct(product.id);
@@ -42,7 +41,6 @@ function LocalProductDetails({ product }: { product: Product }) {
 
   const discount = Math.round(((product.mrp - product.price) / product.mrp) * 100);
   const inCart = cart.find(i => i.productId === product.id);
-  const wished = wishlist.includes(product.id);
   const similar = PRODUCTS_BY_CAT(product.category).filter(p => p.id !== product.id).slice(0, 8);
 
   return (
@@ -58,14 +56,9 @@ function LocalProductDetails({ product }: { product: Product }) {
           <TouchableOpacity style={styles.circle} onPress={() => router.back()} activeOpacity={0.7}>
             <ArrowLeft size={20} color={C.ink} strokeWidth={2.2} />
           </TouchableOpacity>
-          <View style={{ flexDirection: 'row', gap: 9 }}>
-            <TouchableOpacity style={styles.circle} onPress={() => Share.share({ message: `Check out ${product.name} on Manav Sewa Ecart — ₹${product.price} only!` })} activeOpacity={0.7}>
-              <Share2 size={18} color={C.ink} strokeWidth={2.1} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.circle} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); toggleWishlist(product.id); }} activeOpacity={0.7}>
-              <Heart size={18} color={wished ? C.danger : C.ink} fill={wished ? C.danger : 'transparent'} strokeWidth={2.1} />
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity style={styles.circle} onPress={() => Share.share({ message: `Check out ${product.name} on Manav Sewa Ecart — ₹${product.price} only!` })} activeOpacity={0.7}>
+            <Share2 size={18} color={C.ink} strokeWidth={2.1} />
+          </TouchableOpacity>
         </View>
 
         <View style={styles.body}>

@@ -1,6 +1,6 @@
 import C from '@/constants/colors';
 import { byId } from '@/data/catalog';
-import { getServerCart } from '@/services/commerce';
+import { getServerCart, getServerCartItemCount } from '@/services/commerce';
 import { useStore } from '@/store/StoreContext';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -10,7 +10,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const HIDDEN_ROUTES = new Set(['index', 'onboarding', 'login', 'cart', 'checkout', 'payment', 'order-success']);
+const HIDDEN_ROUTES = new Set(['index', 'onboarding', 'login', 'cart', 'checkout', 'payment', 'order-success', 'addresses']);
 
 export default function FloatingCartBar() {
   const { token, user, cart, totals } = useStore();
@@ -24,12 +24,14 @@ export default function FloatingCartBar() {
     staleTime: 15 * 1000,
   });
 
-  if (HIDDEN_ROUTES.has(currentRoute) || (!token && totals.itemCount === 0) || (token && !serverCartQuery.data?.itemCount)) {
+  const serverCart = serverCartQuery.data;
+  const serverItemCount = getServerCartItemCount(serverCart);
+
+  if (HIDDEN_ROUTES.has(currentRoute) || (!token && totals.itemCount === 0) || (token && serverItemCount === 0)) {
     return null;
   }
 
-  const serverCart = serverCartQuery.data;
-  const itemCount = token ? serverCart?.itemCount ?? 0 : totals.itemCount;
+  const itemCount = token ? serverItemCount : totals.itemCount;
   const total = token ? serverCart?.total ?? 0 : totals.total;
   const firstItem = serverCart?.items[0];
   const image = firstItem?.imageUrl
