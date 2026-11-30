@@ -17,7 +17,6 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [shopname, setShopname] = useState('');
   const [gender, setGender] = useState<'MALE' | 'FEMALE' | null>(null);
   const [signupStep, setSignupStep] = useState(0);
   const [error, setError] = useState('');
@@ -80,7 +79,6 @@ export default function Login() {
           gender,
           phone,
           profileimage: 'https://example.com/images/profile-placeholder.jpg',
-          ...(shopname.trim() ? { shopname: shopname.trim() } : {}),
         });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       router.replace('/(tabs)/home' as never);
@@ -142,7 +140,6 @@ export default function Login() {
                   <>
                     <FormField label="Full name" placeholder="Enter your full name" value={name} onChangeText={setName} autoCapitalize="words" autoComplete="name" />
                     <FormField label="Mobile number" placeholder="10-digit mobile number" value={phone} onChangeText={value => setPhone(value.replace(/\D/g, '').slice(0, 10))} keyboardType="phone-pad" maxLength={10} autoComplete="tel" />
-                    <FormField label="Shop name (optional)" placeholder="Enter your shop name" value={shopname} onChangeText={setShopname} autoCapitalize="words" />
                     <Text style={styles.fieldLabel}>Gender</Text>
                     <View style={styles.genderRow}>
                       {(['FEMALE', 'MALE'] as const).map(option => (

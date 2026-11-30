@@ -11,7 +11,6 @@ import {
   MapPin,
   Package,
   ShieldCheck,
-  Ticket,
 } from 'lucide-react-native';
 import React from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -25,7 +24,6 @@ export default function AccountScreen() {
   const LINKS = [
     { icon: Package, label: 'My Orders', sub: 'Track & reorder', onPress: () => router.push('/(tabs)/orders' as never) },
     // { icon: BadgePercent, label: 'Offers', sub: 'Deals of the week', onPress: () => router.push('/offers' as never) },
-    { icon: Ticket, label: 'Coupons', sub: 'Apply & save more', onPress: () => router.push('/coupons' as never) },
     { icon: MapPin, label: 'Addresses', sub: 'Delivery locations', onPress: () => router.push('/addresses' as never) },
     { icon: Bell, label: 'Notifications', sub: unread ? `${unread} unread` : 'All caught up', badge: unread, onPress: () => router.push('/notifications' as never) },
     // { icon: Gift, label: 'Refer & Earn', sub: 'Get ₹100 per friend', onPress: () => router.push('/refer' as never) },
