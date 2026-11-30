@@ -19,6 +19,7 @@
       }
     },
     "android": {
+      "package": "com.manavsewa.ekart",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
@@ -28,8 +29,7 @@
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
-      ],
-      "package": "com.ksnidhi.manavSewaecart"
+      ]
     },
     "web": {
       "output": "static",
